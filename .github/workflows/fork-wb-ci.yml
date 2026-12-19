@@ -1,0 +1,279 @@
+name: WhiteboardPro CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/advanced-whiteboard
+
+permissions:
+  contents: read
+
+env:
+  VCPKG_BINARY_SOURCES: "clear;files,${{ runner.temp }}\\vcpkg-bincache,readwrite"
+
+jobs:
+  wb-pro-standalone-tests:
+    name: WhiteboardPro Unit Tests (Standalone MSVC)
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Build and run all wb_pro_* tests with MSVC /W4 C++20
+        shell: pwsh
+        run: |
+          $vswhere = "${Env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (!(Test-Path $vswhere)) { throw "vswhere.exe not found" }
+          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1
+          if (-not $vsPath) { throw "Visual Studio C++ x64 toolset not found" }
+          $vcvars = Join-Path $vsPath "VC\Auxiliary\Build\vcvars64.bat"
+          if (!(Test-Path $vcvars)) { throw "vcvars64.bat not found at $vcvars" }
+
+          $outDir = Join-Path $env:RUNNER_TEMP "wb_pro_tests"
+          New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+          $srcDir = "Inkeys\Inkeys\Drawing\Draw3\WhiteboardPro"
+          $commonFlags = "/nologo /std:c++20 /EHsc /utf-8 /W4 /O2 /MT /DNDEBUG /DNOMINMAX /DWIN32_LEAN_AND_MEAN /DWB_PRO_STANDALONE_TEST /I`"$srcDir`""
+
+          $suites = @(
+            @{
+              Name = "wb_pro_model_tests"
+              Sources = "`"InkeysHeadlessTests\wb_pro_model_tests.cpp`" `"$srcDir\WhiteboardPro.Document.cpp`" `"$srcDir\WhiteboardPro.Serialize.cpp`""
+              Libs = ""
+            },
+            @{
+              Name = "wb_pro_interaction_tests"
+              Sources = "`"InkeysHeadlessTests\wb_pro_interaction_tests.cpp`" `"$srcDir\WhiteboardPro.Document.cpp`" `"$srcDir\WhiteboardPro.Interaction.cpp`""
+              Libs = ""
+            },
+            @{
+              Name = "wb_pro_tools_tests"
+              Sources = "`"InkeysHeadlessTests\wb_pro_tools_tests.cpp`" `"$srcDir\WhiteboardPro.Document.cpp`" `"$srcDir\WhiteboardPro.SubjectTools.cpp`" `"$srcDir\WhiteboardPro.Classroom.cpp`""
+              Libs = ""
+            },
+            @{
+              Name = "wb_pro_export_tests"
+              Sources = "`"InkeysHeadlessTests\wb_pro_export_tests.cpp`" `"$srcDir\WhiteboardPro.Document.cpp`" `"$srcDir\WhiteboardPro.Serialize.cpp`" `"$srcDir\WhiteboardPro.PdfWriter.cpp`" `"$srcDir\WhiteboardPro.Export.cpp`" `"$srcDir\WhiteboardPro.SubjectTools.cpp`" `"$srcDir\WhiteboardPro.Classroom.cpp`""
+              Libs = "windowscodecs.lib ole32.lib oleaut32.lib gdi32.lib user32.lib uuid.lib"
+            }
+          )
+
+          $summary = @("## WhiteboardPro Standalone MSVC Tests", "")
+          foreach ($s in $suites) {
+            Write-Host "=== Compiling $($s.Name) ==="
+            $exe = Join-Path $outDir "$($s.Name).exe"
+            $linkPart = if ($s.Libs) { " /link $($s.Libs)" } else { "" }
+            $cmdLine = "`"$vcvars`" >nul && cl.exe $commonFlags $($s.Sources) /Fo`"$outDir\\`" /Fe`"$exe`"$linkPart"
+            cmd.exe /d /s /c $cmdLine
+            if ($LASTEXITCODE -ne 0) { throw "Compilation failed for $($s.Name) (exit $LASTEXITCODE)" }
+
+            Write-Host "=== Running $($s.Name) ==="
+            & $exe
+            if ($LASTEXITCODE -ne 0) { throw "Test failed for $($s.Name) (exit $LASTEXITCODE)" }
+            $summary += "- PASS ``$($s.Name)``"
+          }
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+
+  headless-tests:
+    name: InkeysHeadlessTests (x64 Release)
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Setup MSBuild
+        id: setup_msbuild
+        shell: pwsh
+        run: |
+          $vswhere = "${Env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (!(Test-Path $vswhere)) { throw "vswhere.exe not found" }
+          $msbuild = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\Current\Bin\amd64\MSBuild.exe' | Select-Object -First 1
+          if (-not $msbuild) {
+            $msbuild = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\Current\Bin\MSBuild.exe' | Select-Object -First 1
+          }
+          if (-not $msbuild) { throw "MSBuild.exe not found" }
+          Split-Path $msbuild -Parent | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          "MSBUILD_PATH=$msbuild" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          $env:MSBUILDDISABLENODEREUSE = '1'
+          & $msbuild /version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Cache vcpkg binaries
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}\vcpkg-bincache
+          key: vcpkg-x64-static-v143-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'VcpkgTriplets/x64-windows-static-v143.cmake') }}
+
+      - name: Bootstrap vcpkg
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\vcpkg-bincache" -Force | Out-Null
+          .\vcpkg\bootstrap-vcpkg.bat
+
+      - name: Install vcpkg dependencies
+        shell: pwsh
+        timeout-minutes: 45
+        run: |
+          $msbuildSearchPath = $env:Path
+          Remove-Item Env:PATH -ErrorAction SilentlyContinue
+          $env:Path = $msbuildSearchPath
+          $env:MSBUILDDISABLENODEREUSE = '1'
+          $settingsJson = & '${{ steps.setup_msbuild.outputs.MSBUILD_PATH }}' 'InkeysHeadlessTests/InkeysHeadlessTests.vcxproj' /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 '/getProperty:VcpkgTriplet,VcpkgInstalledDir' /nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $settings = ($settingsJson -join "`n" | ConvertFrom-Json).Properties
+          & .\vcpkg\vcpkg.exe install --x-wait-for-lock --triplet $settings.VcpkgTriplet "--x-manifest-root=$env:GITHUB_WORKSPACE" "--x-install-root=$($settings.VcpkgInstalledDir)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build InkeysHeadlessTests (x64 Release)
+        shell: pwsh
+        timeout-minutes: 30
+        run: |
+          $msbuildSearchPath = $env:Path
+          Remove-Item Env:PATH -ErrorAction SilentlyContinue
+          $env:Path = $msbuildSearchPath
+          $env:MSBUILDDISABLENODEREUSE = '1'
+          & '${{ steps.setup_msbuild.outputs.MSBUILD_PATH }}' 'InkeysHeadlessTests/InkeysHeadlessTests.vcxproj' /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:PreferredToolArchitecture=x64 /p:VcpkgManifestInstall=false /verbosity:minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run wb_pro_* tests via InkeysHeadlessTests
+        shell: pwsh
+        run: |
+          $exe = "Build\x64\Release\InkeysHeadlessTests.exe"
+          if (!(Test-Path $exe)) { throw "InkeysHeadlessTests.exe not found at $exe" }
+          & $exe --wb-pro-only --no-window
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "- PASS ``InkeysHeadlessTests.exe --wb-pro-only --no-window``" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+
+  build-inkeys:
+    name: Build Inkeys (x64 Release)
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Setup MSBuild
+        id: setup_msbuild
+        shell: pwsh
+        run: |
+          $vswhere = "${Env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (!(Test-Path $vswhere)) { throw "vswhere.exe not found" }
+          $msbuild = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\Current\Bin\amd64\MSBuild.exe' | Select-Object -First 1
+          if (-not $msbuild) {
+            $msbuild = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\Current\Bin\MSBuild.exe' | Select-Object -First 1
+          }
+          if (-not $msbuild) { throw "MSBuild.exe not found" }
+          Split-Path $msbuild -Parent | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          "MSBUILD_PATH=$msbuild" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          $env:MSBUILDDISABLENODEREUSE = '1'
+          & $msbuild /version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Setup NuGet
+        shell: pwsh
+        run: |
+          $nuget = Get-Command nuget.exe -ErrorAction SilentlyContinue
+          $nugetPath = if ($nuget) { $nuget.Source } else { $null }
+          if (-not $nugetPath) {
+            $vswhere = "${Env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+            if (Test-Path $vswhere) {
+              $nugetPath = & $vswhere -latest -products * -find 'Common7\IDE\CommonExtensions\Microsoft\NuGet\NuGet.exe' | Select-Object -First 1
+              if ($nugetPath) {
+                Split-Path $nugetPath -Parent | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+              }
+            }
+          }
+          if (-not $nugetPath) { throw "nuget.exe not found" }
+          & $nugetPath help | Select-Object -First 1
+
+      - name: Setup .NET Framework 4.0 and build PptCOM
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $zipPath = ".\ActionsRes\v4.0.zip"
+          $tempPath = ".\temp_net40"
+          $targetParent = "C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework"
+          Expand-Archive -Path $zipPath -DestinationPath $tempPath -Force
+          if (!(Test-Path $targetParent)) {
+            New-Item -Path $targetParent -ItemType Directory | Out-Null
+          }
+          Copy-Item -Path "$tempPath\v4.0" -Destination $targetParent -Recurse -Force
+          Remove-Item -Path $tempPath -Recurse -Force
+
+          nuget restore "PptCOM/PptCOM.csproj" -PackagesDirectory "Package"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $msbuildSearchPath = $env:Path
+          Remove-Item Env:PATH -ErrorAction SilentlyContinue
+          $env:Path = $msbuildSearchPath
+          $env:MSBUILDDISABLENODEREUSE = '1'
+          & '${{ steps.setup_msbuild.outputs.MSBUILD_PATH }}' 'PptCOM/PptCOM.csproj' /p:Configuration=Release /p:Platform=AnyCPU /verbosity:minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          Copy-Item -LiteralPath 'PptCOM/bin/Release/PptCOM.dll' -Destination 'Inkeys/PptCOM.dll' -Force
+          Copy-Item -LiteralPath 'PptCOM/bin/Release/PptCOM.tlb' -Destination 'Inkeys/PptCOM.tlb' -Force
+
+      - name: Cache vcpkg binaries
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}\vcpkg-bincache
+          key: vcpkg-x64-static-v143-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'VcpkgTriplets/x64-windows-static-v143.cmake') }}
+
+      - name: Bootstrap vcpkg
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\vcpkg-bincache" -Force | Out-Null
+          .\vcpkg\bootstrap-vcpkg.bat
+
+      - name: Install vcpkg dependencies
+        shell: pwsh
+        timeout-minutes: 45
+        run: |
+          $msbuildSearchPath = $env:Path
+          Remove-Item Env:PATH -ErrorAction SilentlyContinue
+          $env:Path = $msbuildSearchPath
+          $env:MSBUILDDISABLENODEREUSE = '1'
+          $settingsJson = & '${{ steps.setup_msbuild.outputs.MSBUILD_PATH }}' 'Inkeys/Inkeys.vcxproj' /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 '/getProperty:VcpkgTriplet,VcpkgInstalledDir' /nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $settings = ($settingsJson -join "`n" | ConvertFrom-Json).Properties
+          & .\vcpkg\vcpkg.exe install --x-wait-for-lock --triplet $settings.VcpkgTriplet "--x-manifest-root=$env:GITHUB_WORKSPACE" "--x-install-root=$($settings.VcpkgInstalledDir)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Setup .NET SDK 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build Inkeys (x64 Release)
+        shell: pwsh
+        timeout-minutes: 45
+        run: |
+          $msbuildSearchPath = $env:Path
+          Remove-Item Env:PATH -ErrorAction SilentlyContinue
+          $env:Path = $msbuildSearchPath
+          $env:MSBUILDDISABLENODEREUSE = '1'
+          & '${{ steps.setup_msbuild.outputs.MSBUILD_PATH }}' 'Inkeys/Inkeys.vcxproj' /p:Configuration=Release /p:Platform=x64 /p:PlatformToolset=v143 /p:PreferredToolArchitecture=x64 /p:EnableUi3PresentationHarness=false /p:VcpkgManifestInstall=false /verbosity:minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify embedded PptCOM DLL and symbols
+        shell: pwsh
+        run: |
+          . .github/scripts/release-artifacts.ps1
+          Assert-EmbeddedPptCom -ExecutablePath 'Build/x64/Release/Inkeys.exe' -DllPath 'Inkeys/PptCOM.dll'
+          $null = Get-Item -LiteralPath 'Build/x64/Release/Inkeys.pdb' -ErrorAction Stop
+
+      - name: Upload Inkeys-x64-WhiteboardPro artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Inkeys-x64-WhiteboardPro
+          path: |
+            Build/x64/Release/Inkeys.exe
+            Build/x64/Release/Inkeys.pdb
+          if-no-files-found: error
+          overwrite: true

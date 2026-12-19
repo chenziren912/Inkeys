@@ -93,7 +93,7 @@
       <!-- 识别测试使用 /MT，与 OpenCV 一起选择 Release 版依赖库。 -->
       <AdditionalLibraryDirectories Condition="'$(Configuration)'=='Debug'">$(VcpkgInstalledDir)$(VcpkgTriplet)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalLibraryDirectories Condition="'$(Configuration)'=='Release'">$(VcpkgInstalledDir)$(VcpkgTriplet)\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>$(SettingFreeTypeLibrary);$(LogFmtLibrary);jsoncpp.lib;setupapi.lib;d3d11.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>$(SettingFreeTypeLibrary);$(LogFmtLibrary);jsoncpp.lib;setupapi.lib;d3d11.lib;windowscodecs.lib;ole32.lib;oleaut32.lib;gdi32.lib;user32.lib;uuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -358,6 +358,17 @@
 	<ClCompile Include="window_tests.cpp" />
 	<ClCompile Include="message_box_tests.cpp" />
     <ClCompile Include="wake_signal_tests.cpp" />
+    <ClCompile Include="..\Inkeys\Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Document.cpp" />
+    <ClCompile Include="..\Inkeys\Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Serialize.cpp" />
+    <ClCompile Include="..\Inkeys\Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Interaction.cpp" />
+    <ClCompile Include="..\Inkeys\Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.SubjectTools.cpp" />
+    <ClCompile Include="..\Inkeys\Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Classroom.cpp" />
+    <ClCompile Include="..\Inkeys\Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.PdfWriter.cpp" />
+    <ClCompile Include="..\Inkeys\Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Export.cpp" />
+    <ClCompile Include="wb_pro_model_tests.cpp" />
+    <ClCompile Include="wb_pro_interaction_tests.cpp" />
+    <ClCompile Include="wb_pro_tools_tests.cpp" />
+    <ClCompile Include="wb_pro_export_tests.cpp" />
   </ItemGroup>
 	<ItemGroup>
 	  <ResourceCompile Include="message_box_test.rc" />
@@ -394,6 +405,14 @@
 	<ClInclude Include="..\Inkeys\Inkeys\Drawing\Draw3\Draw3.Presentation.h" />
 	<ClInclude Include="..\Inkeys\Inkeys\Drawing\Draw3\Draw3.TimerPeriod.h" />
 	<ClInclude Include="..\Inkeys\Inkeys\UI\Freeze\Freeze.MagnifierCoordinator.h" />
+	<ClInclude Include="..\Inkeys\Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Types.h" />
+	<ClInclude Include="..\Inkeys\Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Document.h" />
+	<ClInclude Include="..\Inkeys\Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Serialize.h" />
+	<ClInclude Include="..\Inkeys\Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Interaction.h" />
+	<ClInclude Include="..\Inkeys\Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.SubjectTools.h" />
+	<ClInclude Include="..\Inkeys\Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Classroom.h" />
+	<ClInclude Include="..\Inkeys\Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.PdfWriter.h" />
+	<ClInclude Include="..\Inkeys\Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Export.h" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="..\Inkeys\Inkeys\UI\RenderPipeline\Assets\ImGui\imgui_vs.hlsl">

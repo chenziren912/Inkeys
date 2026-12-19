@@ -426,13 +426,24 @@
   </PropertyGroup>
   <ItemDefinitionGroup>
     <Link>
-      <AdditionalDependencies>$(ProjectDir)additional\nethost\$(InkeysNethostArch)\libnethost.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>$(ProjectDir)additional\nethost\$(InkeysNethostArch)\libnethost.lib;d2d1.lib;dwrite.lib;windowscodecs.lib;comdlg32.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
 	<ClInclude Include="Inkeys\UI\Whiteboard\Whiteboard.Theme.h" />
 	<ClInclude Include="Inkeys\Drawing\Draw3\Draw3.WhiteboardModel.h" />
 	<ClInclude Include="Inkeys\Drawing\Draw3\Draw3.WhiteboardPattern.h" />
+	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Types.h" />
+	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Document.h" />
+	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Serialize.h" />
+	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Interaction.h" />
+	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.SubjectTools.h" />
+	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Classroom.h" />
+	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.PdfWriter.h" />
+	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Export.h" />
+	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Patterns.h" />
+	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Renderer.h" />
+	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.OverlayHost.h" />
 	<ClInclude Include="Inkeys\UI\Freeze\Freeze.MagnifierCoordinator.h" />
 	<ClInclude Include="Inkeys\Graphics\Surface.Core.hpp" />
 	<ClInclude Include="Inkeys\Graphics\Surface.hpp" />
@@ -1361,6 +1372,16 @@
     <ClCompile Include="Inkeys\Business\PptSession.cpp" />
     <ClCompile Include="Inkeys\Drawing\Draw3\Draw3.Product.cpp" />
     <ClCompile Include="Inkeys\Drawing\Draw3\Draw3.RecoverySession.cpp" />
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Document.cpp" />
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Serialize.cpp" />
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Interaction.cpp" />
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.SubjectTools.cpp" />
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Classroom.cpp" />
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.PdfWriter.cpp" />
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Export.cpp" />
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Patterns.cpp" />
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Renderer.cpp" />
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.OverlayHost.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Inkeys.rc" />

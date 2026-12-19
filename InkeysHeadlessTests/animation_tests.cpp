@@ -113,6 +113,10 @@ int RunAutoCollapseInteractionTests();
 int RunMouseHookTransportTests();
 int RunStatusIndicatorTests();
 int RunFatalWatchdogTests();
+int RunWbProModelTests();
+int RunWbProInteractionTests();
+int RunWbProToolsTests();
+int RunWbProExportTests();
 
 namespace
 {
@@ -1812,6 +1816,7 @@ int main(int argc, char** argv)
 	bool canvasDebugOnly = false;
 	bool draw3DirtyRegionOnly = false;
 	bool draw3SpatialIndexOnly = false;
+	bool wbProOnly = false;
 	bool canvasPanOnly = false;
 	bool frameLatencyGateOnly = false;
 	bool ulwReadbackPacingOnly = false;
@@ -1843,6 +1848,7 @@ int main(int argc, char** argv)
 		canvasDebugOnly |= argument == "--canvas-debug-only";
 		draw3DirtyRegionOnly |= argument == "--draw3-dirty-region-only";
 		draw3SpatialIndexOnly |= argument == "--draw3-spatial-index-only";
+		wbProOnly |= argument == "--wb-pro-only";
 		canvasPanOnly |= argument == "--canvas-pan-only";
 		frameLatencyGateOnly |= argument == "--frame-latency-gate-only";
 		ulwReadbackPacingOnly |= argument == "--ulw-readback-pacing-only";
@@ -1901,6 +1907,17 @@ int main(int argc, char** argv)
 	if (canvasDebugOnly) return RunCanvasDebugTests() == 0 ? 0 : 1;
 	if (draw3DirtyRegionOnly) return RunDraw3DirtyRegionTests() == 0 ? 0 : 1;
 	if (draw3SpatialIndexOnly) return RunDraw3SpatialIndexTests() == 0 ? 0 : 1;
+	if (wbProOnly)
+	{
+		const int model = RunWbProModelTests();
+		const int interaction = RunWbProInteractionTests();
+		const int tools = RunWbProToolsTests();
+		const int exp = RunWbProExportTests();
+		const int total = model + interaction + tools + exp;
+		std::cout << "[WbProOnly] model=" << model << " interaction=" << interaction
+			<< " tools=" << tools << " export=" << exp << " total=" << total << '\n';
+		return total == 0 ? 0 : 1;
+	}
 	if (canvasPanOnly) return RunDraw3CanvasPanTests() == 0 ? 0 : 1;
 	if (frameLatencyGateOnly) return RunDraw3FrameLatencyGateTests() == 0 ? 0 : 1;
 	if (ulwReadbackPacingOnly) return RunDraw3UlwReadbackPacingTests() == 0 ? 0 : 1;
@@ -2015,6 +2032,10 @@ int main(int argc, char** argv)
 	failureCount += RunMouseHookTransportTests();
 	failureCount += RunStatusIndicatorTests();
 	failureCount += RunFatalWatchdogTests();
+	failureCount += RunWbProModelTests();
+	failureCount += RunWbProInteractionTests();
+	failureCount += RunWbProToolsTests();
+	failureCount += RunWbProExportTests();
 	if (benchmark) RunBenchmarks();
 
 	if (failureCount != 0)

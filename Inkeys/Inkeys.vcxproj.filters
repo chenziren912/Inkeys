@@ -223,6 +223,9 @@
     <Filter Include="Modules\Inkeys\Drawing\Draw3\Assets">
       <UniqueIdentifier>{7f6b3f95-73e8-4a57-8b4c-cc1a4d28d6a4}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Modules\Inkeys\Drawing\Draw3\WhiteboardPro">
+      <UniqueIdentifier>{c4d7e8a1-3b52-49e6-9a14-7e8f02b3c5d6}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Modules\Inkeys\Graphics">
       <UniqueIdentifier>{88f57eae-8544-4785-b314-55608360684f}</UniqueIdentifier>
     </Filter>
@@ -308,6 +311,39 @@
     </ClInclude>
     <ClInclude Include="Inkeys\Drawing\Draw3\Draw3.WhiteboardPattern.h">
       <Filter>Modules\Inkeys\Drawing\Draw3</Filter>
+    </ClInclude>
+    <ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Types.h">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
+    </ClInclude>
+    <ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Document.h">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
+    </ClInclude>
+    <ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Serialize.h">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
+    </ClInclude>
+    <ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Interaction.h">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
+    </ClInclude>
+    <ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.SubjectTools.h">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
+    </ClInclude>
+    <ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Classroom.h">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
+    </ClInclude>
+    <ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.PdfWriter.h">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
+    </ClInclude>
+    <ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Export.h">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
+    </ClInclude>
+    <ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Patterns.h">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
+    </ClInclude>
+    <ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Renderer.h">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
+    </ClInclude>
+    <ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.OverlayHost.h">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
     </ClInclude>
     <ClInclude Include="Inkeys\UI\Freeze\Freeze.MagnifierCoordinator.h">
       <Filter>Modules\Inkeys\UI\Freeze</Filter>
@@ -2869,6 +2905,36 @@
     </ClCompile>
     <ClCompile Include="Inkeys\Drawing\Draw3\Draw3.WhiteboardControlsHost.cpp">
       <Filter>Modules\Inkeys\Drawing\Draw3</Filter>
+    </ClCompile>
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Document.cpp">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
+    </ClCompile>
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Serialize.cpp">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
+    </ClCompile>
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Interaction.cpp">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
+    </ClCompile>
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.SubjectTools.cpp">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
+    </ClCompile>
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Classroom.cpp">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
+    </ClCompile>
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.PdfWriter.cpp">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
+    </ClCompile>
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Export.cpp">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
+    </ClCompile>
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Patterns.cpp">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
+    </ClCompile>
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Renderer.cpp">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
+    </ClCompile>
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.OverlayHost.cpp">
+      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
     </ClCompile>
     <ClCompile Include="Inkeys\Drawing\Draw3\Draw3.TransparentPresentation.cppm">
       <Filter>Modules\Inkeys\Drawing\Draw3</Filter>
