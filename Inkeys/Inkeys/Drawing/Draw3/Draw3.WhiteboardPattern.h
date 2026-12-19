@@ -25,6 +25,8 @@ namespace Inkeys::Drawing::Draw3
 		double stepPx = 0.0;
 		double phaseX = 0.0; // 屏幕像素坐标下首条线/点相对 0 的偏移，范围 [0, stepPx)。
 		double phaseY = 0.0;
+		double viewportX = 0.0; // 完整 double 视口位移，供多倍周期模板（田字格/拼音格/坐标系等）计算相位。
+		double viewportY = 0.0;
 		float dotRadiusPx = 0.0F;
 		float lineHalfWidthPx = 0.0F;
 		// 网格线按整幅画布长度发出，与 dirty 矩形无关：分块/局部重合成时同一序号的线逐顶点相同，
@@ -70,6 +72,8 @@ namespace Inkeys::Drawing::Draw3
 		params.stepPx = kWhiteboardPatternStepDip * static_cast<double>(dpiScale);
 		params.phaseX = WhiteboardPatternPhase(canvasWidth * 0.5, viewportX, params.stepPx);
 		params.phaseY = WhiteboardPatternPhase(canvasHeight * 0.5, viewportY, params.stepPx);
+		params.viewportX = std::isfinite(viewportX) ? viewportX : 0.0;
+		params.viewportY = std::isfinite(viewportY) ? viewportY : 0.0;
 		params.canvasWidth = canvasWidth;
 		params.canvasHeight = canvasHeight;
 		params.dotRadiusPx = kWhiteboardPatternDotRadiusDip * dpiScale;
@@ -104,9 +108,7 @@ namespace Inkeys::Drawing::Draw3
 	}
 
 	// 枚举与矩形 [left,right)x[top,bottom) 相交（含 AA 边距）的全部图元。
-	// emit(x0, y0, x1, y1, halfWidth)：点是 x0==x1 且 y0==y1 的零长度线（半线宽 = 点半径）；
-	// 网格是贯穿整幅画布并向两侧外延的长线。图元坐标只取决于绝对序号 k 与画布尺寸，因此分块矩形与整帧矩形
-	// 对同一序号产生逐位相同的图元。返回图元数。
+	// 保持 Dots/Grid 与既有 GPU 基准逐位一致。
 	template <class Emit>
 	inline std::size_t EnumerateWhiteboardPatternPrimitives(
 		const WhiteboardPatternParams& params, int left, int top, int right, int bottom, Emit&& emit)
@@ -127,7 +129,7 @@ namespace Inkeys::Drawing::Draw3
 		const long long yFirst = firstIndex(top, params.phaseY), yLast = lastIndex(bottom, params.phaseY);
 		std::size_t count = 0;
 		const float half = static_cast<float>(halfWidth);
-		if (!grid)
+		if (params.kind == WhiteboardPattern::Dots)
 		{
 			for (long long ix = xFirst; ix <= xLast; ++ix)
 			{
@@ -140,6 +142,46 @@ namespace Inkeys::Drawing::Draw3
 				}
 			}
 			return count;
+		}
+		if (params.kind == WhiteboardPattern::RuledLines)
+		{
+			const float lineStartX = static_cast<float>(-halfWidth - 4.0);
+			const float lineEndX = static_cast<float>(static_cast<double>(params.canvasWidth) + halfWidth + 4.0);
+			for (long long iy = yFirst; iy <= yLast; ++iy)
+			{
+				const double y = params.phaseY + static_cast<double>(iy) * step;
+				emit(lineStartX, y, lineEndX, y, params.lineHalfWidthPx);
+				++count;
+			}
+			return count;
+		}
+		if (params.kind == WhiteboardPattern::IsometricDots)
+		{
+			const double dy = step * 0.8660254037844386;
+			const double originY = static_cast<double>(params.canvasHeight) * 0.5 - params.viewportY;
+			const double originX = static_cast<double>(params.canvasWidth) * 0.5 - params.viewportX;
+			const long long rowFirst = static_cast<long long>(std::ceil((top - margin - originY) / dy));
+			const long long rowLast = static_cast<long long>(std::floor((bottom + margin - originY) / dy));
+			const float r = params.dotRadiusPx;
+			for (long long row = rowFirst; row <= rowLast; ++row)
+			{
+				const double y = originY + static_cast<double>(row) * dy;
+				const double oddOffset = (row & 1LL) != 0 ? (step * 0.5) : 0.0;
+				const double rowPhaseX = WhiteboardPatternPhase(originX + oddOffset, 0.0, step);
+				const long long ix0 = firstIndex(left, rowPhaseX);
+				const long long ix1 = lastIndex(right, rowPhaseX);
+				for (long long ix = ix0; ix <= ix1; ++ix)
+				{
+					const double x = rowPhaseX + static_cast<double>(ix) * step;
+					emit(x, y, x, y, r);
+					++count;
+				}
+			}
+			return count;
+		}
+		if (!grid)
+		{
+			return 0;
 		}
 		// 外延 halfWidth+4：圆头与 AA 都落在画布之外。
 		const float lineStartY = static_cast<float>(-halfWidth - 4.0);
@@ -159,5 +201,243 @@ namespace Inkeys::Drawing::Draw3
 			++count;
 		}
 		return count;
+	}
+
+	// 扩展模板（3..10）通用几何枚举：emitFast 发出轴对齐实线或圆点（pass=2），
+	// emitStyled 发出斜线、虚线或缩放透明度线段（pass=0，kind=0）。
+	// 所有图元坐标仅依赖绝对世界序号与视口，保证分块/局部重合成逐字节一致。
+	template <class EmitFast, class EmitStyled>
+	inline std::size_t EnumerateWhiteboardPatternExtended(
+		const WhiteboardPatternParams& params, int left, int top, int right, int bottom,
+		EmitFast&& emitFast, EmitStyled&& emitStyled)
+	{
+		if (!params.Enabled() || left >= right || top >= bottom) return 0;
+		if (params.kind == WhiteboardPattern::Dots ||
+			params.kind == WhiteboardPattern::Grid ||
+			params.kind == WhiteboardPattern::RuledLines ||
+			params.kind == WhiteboardPattern::IsometricDots)
+		{
+			return EnumerateWhiteboardPatternPrimitives(params, left, top, right, bottom, emitFast);
+		}
+
+		const double step = params.stepPx;
+		const double scale = step / kWhiteboardPatternStepDip;
+		const float half = params.lineHalfWidthPx;
+		const double margin = static_cast<double>(half) * 2.0 + 4.0;
+		const double lineStartX = -margin;
+		const double lineEndX = static_cast<double>(params.canvasWidth) + margin;
+		const double lineStartY = -margin;
+		const double lineEndY = static_cast<double>(params.canvasHeight) + margin;
+		const double originX = static_cast<double>(params.canvasWidth) * 0.5 - params.viewportX;
+		const double originY = static_cast<double>(params.canvasHeight) * 0.5 - params.viewportY;
+		std::size_t count = 0;
+
+		switch (params.kind)
+		{
+		case WhiteboardPattern::TianZiGe:
+		case WhiteboardPattern::MiZiGe:
+		{
+			const double cell = step * 3.0;
+			const double px = WhiteboardPatternPhase(static_cast<double>(params.canvasWidth) * 0.5, params.viewportX, cell);
+			const double py = WhiteboardPatternPhase(static_cast<double>(params.canvasHeight) * 0.5, params.viewportY, cell);
+			const long long ix0 = static_cast<long long>(std::floor((left - margin - px) / cell));
+			const long long ix1 = static_cast<long long>(std::ceil((right + margin - px) / cell));
+			const long long iy0 = static_cast<long long>(std::floor((top - margin - py) / cell));
+			const long long iy1 = static_cast<long long>(std::ceil((bottom + margin - py) / cell));
+			for (long long ix = ix0; ix <= ix1; ++ix)
+			{
+				const double x = px + static_cast<double>(ix) * cell;
+				if (x >= left - margin && x <= right + margin)
+				{
+					emitFast(x, lineStartY, x, lineEndY, half);
+					++count;
+				}
+			}
+			for (long long iy = iy0; iy <= iy1; ++iy)
+			{
+				const double y = py + static_cast<double>(iy) * cell;
+				if (y >= top - margin && y <= bottom + margin)
+				{
+					emitFast(lineStartX, y, lineEndX, y, half);
+					++count;
+				}
+			}
+			const float innerHalf = (std::max)(0.4F, half * 0.72F);
+			const bool diagonals = params.kind == WhiteboardPattern::MiZiGe;
+			for (long long ix = ix0; ix < ix1; ++ix)
+			{
+				const double x0 = px + static_cast<double>(ix) * cell;
+				const double x1 = x0 + cell;
+				const double cx = x0 + cell * 0.5;
+				if (x1 < left - margin || x0 > right + margin) continue;
+				for (long long iy = iy0; iy < iy1; ++iy)
+				{
+					const double y0 = py + static_cast<double>(iy) * cell;
+					const double y1 = y0 + cell;
+					const double cy = y0 + cell * 0.5;
+					if (y1 < top - margin || y0 > bottom + margin) continue;
+					emitStyled(cx, y0, cx, y1, innerHalf, true, 0.72F);
+					emitStyled(x0, cy, x1, cy, innerHalf, true, 0.72F);
+					count += 2;
+					if (diagonals)
+					{
+						emitStyled(x0, y0, x1, y1, innerHalf * 0.9F, true, 0.65F);
+						emitStyled(x1, y0, x0, y1, innerHalf * 0.9F, true, 0.65F);
+						count += 2;
+					}
+				}
+			}
+			return count;
+		}
+		case WhiteboardPattern::PinyinGrid:
+		{
+			const double band = step * 0.5;
+			const double period = step * 2.5;
+			const double py = WhiteboardPatternPhase(static_cast<double>(params.canvasHeight) * 0.5, params.viewportY, period);
+			const long long r0 = static_cast<long long>(std::floor((top - margin - py) / period)) - 1;
+			const long long r1 = static_cast<long long>(std::ceil((bottom + margin - py) / period));
+			const float innerHalf = (std::max)(0.4F, half * 0.72F);
+			const double dashPeriod = static_cast<double>(innerHalf * 2.0F) * 6.0;
+			const double dashStart = WhiteboardPatternPhase(originX, 0.0, dashPeriod);
+			const long long dx0 = static_cast<long long>(std::floor((left - margin - dashStart) / dashPeriod));
+			const double segStartX = dashStart + static_cast<double>(dx0) * dashPeriod;
+			for (long long r = r0; r <= r1; ++r)
+			{
+				const double baseY = py + static_cast<double>(r) * period;
+				for (int i = 0; i < 4; ++i)
+				{
+					const double y = baseY + static_cast<double>(i) * band;
+					if (y < top - margin || y > bottom + margin) continue;
+					if (i == 0 || i == 3)
+					{
+						emitFast(lineStartX, y, lineEndX, y, half);
+					}
+					else
+					{
+						emitStyled(segStartX, y, lineEndX, y, innerHalf, true, 0.72F);
+					}
+					++count;
+				}
+			}
+			return count;
+		}
+		case WhiteboardPattern::EnglishFourLine:
+		{
+			const double band = step * 0.45;
+			const double period = step * 2.25;
+			const double py = WhiteboardPatternPhase(static_cast<double>(params.canvasHeight) * 0.5, params.viewportY, period);
+			const long long r0 = static_cast<long long>(std::floor((top - margin - py) / period)) - 1;
+			const long long r1 = static_cast<long long>(std::ceil((bottom + margin - py) / period));
+			const float thinHalf = (std::max)(0.35F, half * 0.75F);
+			const float baseHalf = half * 1.4F;
+			for (long long r = r0; r <= r1; ++r)
+			{
+				const double baseY = py + static_cast<double>(r) * period;
+				for (int i = 0; i < 4; ++i)
+				{
+					const double y = baseY + static_cast<double>(i) * band;
+					if (y < top - margin || y > bottom + margin) continue;
+					emitFast(lineStartX, y, lineEndX, y, i == 2 ? baseHalf : thinHalf);
+					++count;
+				}
+			}
+			return count;
+		}
+		case WhiteboardPattern::MusicStaff:
+		{
+			const double gap = step * 0.4;
+			const double period = step * 3.5;
+			const double py = WhiteboardPatternPhase(static_cast<double>(params.canvasHeight) * 0.5, params.viewportY, period);
+			const long long r0 = static_cast<long long>(std::floor((top - margin - py) / period)) - 1;
+			const long long r1 = static_cast<long long>(std::ceil((bottom + margin - py) / period));
+			const float staffHalf = (std::max)(0.4F, half * 0.9F);
+			for (long long r = r0; r <= r1; ++r)
+			{
+				const double baseY = py + static_cast<double>(r) * period;
+				for (int i = 0; i < 5; ++i)
+				{
+					const double y = baseY + static_cast<double>(i) * gap;
+					if (y < top - margin || y > bottom + margin) continue;
+					emitFast(lineStartX, y, lineEndX, y, staffHalf);
+					++count;
+				}
+			}
+			return count;
+		}
+		case WhiteboardPattern::CoordinateAxes:
+		{
+			// Subtle background unit grid.
+			const float gridHalf = (std::max)(0.35F, half * 0.55F);
+			const long long gx0 = static_cast<long long>(std::ceil((left - margin - params.phaseX) / step));
+			const long long gx1 = static_cast<long long>(std::floor((right + margin - params.phaseX) / step));
+			const long long gy0 = static_cast<long long>(std::ceil((top - margin - params.phaseY) / step));
+			const long long gy1 = static_cast<long long>(std::floor((bottom + margin - params.phaseY) / step));
+			for (long long ix = gx0; ix <= gx1; ++ix)
+			{
+				const double x = params.phaseX + static_cast<double>(ix) * step;
+				emitStyled(x, lineStartY, x, lineEndY, gridHalf, false, 0.5F);
+				++count;
+			}
+			for (long long iy = gy0; iy <= gy1; ++iy)
+			{
+				const double y = params.phaseY + static_cast<double>(iy) * step;
+				emitStyled(lineStartX, y, lineEndX, y, gridHalf, false, 0.5F);
+				++count;
+			}
+
+			// Bold principal X and Y axes with ticks and arrowheads.
+			const float axisHalf = half * 1.55F;
+			const float tickHalf = half * 1.1F;
+			const double arrowLen = 10.0 * scale;
+			const double arrowWing = 5.5 * scale;
+			if (originY >= top - margin - arrowLen && originY <= bottom + margin + arrowLen)
+			{
+				emitFast(lineStartX, originY, lineEndX, originY, axisHalf);
+				++count;
+				const long long tx0 = static_cast<long long>(std::ceil((left - margin - originX) / step));
+				const long long tx1 = static_cast<long long>(std::floor((right + margin - originX) / step));
+				for (long long ix = tx0; ix <= tx1; ++ix)
+				{
+					if (ix == 0) continue;
+					const double x = originX + static_cast<double>(ix) * step;
+					const double tickLen = (ix % 5LL == 0) ? (5.5 * scale) : (3.5 * scale);
+					emitFast(x, originY - tickLen, x, originY + tickLen, tickHalf);
+					++count;
+				}
+				const double xTip = static_cast<double>(params.canvasWidth) - 8.0 * scale;
+				if (xTip >= left - arrowLen - margin && xTip - arrowLen <= right + margin)
+				{
+					emitStyled(xTip - arrowLen, originY - arrowWing, xTip, originY, axisHalf, false, 1.0F);
+					emitStyled(xTip - arrowLen, originY + arrowWing, xTip, originY, axisHalf, false, 1.0F);
+					count += 2;
+				}
+			}
+			if (originX >= left - margin - arrowLen && originX <= right + margin + arrowLen)
+			{
+				emitFast(originX, lineStartY, originX, lineEndY, axisHalf);
+				++count;
+				const long long ty0 = static_cast<long long>(std::ceil((top - margin - originY) / step));
+				const long long ty1 = static_cast<long long>(std::floor((bottom + margin - originY) / step));
+				for (long long iy = ty0; iy <= ty1; ++iy)
+				{
+					if (iy == 0) continue;
+					const double y = originY + static_cast<double>(iy) * step;
+					const double tickLen = (iy % 5LL == 0) ? (5.5 * scale) : (3.5 * scale);
+					emitFast(originX - tickLen, y, originX + tickLen, y, tickHalf);
+					++count;
+				}
+				const double yTip = 8.0 * scale;
+				if (yTip + arrowLen >= top - margin && yTip <= bottom + arrowLen + margin)
+				{
+					emitStyled(originX - arrowWing, yTip + arrowLen, originX, yTip, axisHalf, false, 1.0F);
+					emitStyled(originX + arrowWing, yTip + arrowLen, originX, yTip, axisHalf, false, 1.0F);
+					count += 2;
+				}
+			}
+			return count;
+		}
+		default:
+			return 0;
+		}
 	}
 }

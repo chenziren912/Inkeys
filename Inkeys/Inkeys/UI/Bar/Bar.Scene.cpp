@@ -57,10 +57,63 @@ namespace Inkeys::UI::Bar
 			+ RenderingAttribute::dirtyAntialiasPadding;
 		// 大尺寸白板菜单基准（以大尺寸 More 按钮中心 265 对齐）：底边距翻页栏上沿取大尺寸 attachedGap（10，同主栏属性窗）；
 		// 小尺寸由表面按 More 按钮实际位置水平平移，并按小尺寸 attachedGap 下移。
-		constexpr EraserAttributeRect LargeMenuBounds{190,-127.5,340,-10};
-		constexpr EraserAttributeRect LargeThemeBounds{345,-306,575,-10};
-		constexpr EraserAttributeRect LargeThemeAnchor{195,-47.5,335,-15};
+		constexpr EraserAttributeRect LargeMenuBounds{190,-277.5,340,-10};
+		constexpr EraserAttributeRect LargeThemeBounds{345,-497,575,-10};
+		constexpr EraserAttributeRect LargeToolsBounds{345,-420,575,-10};
+		constexpr EraserAttributeRect LargeClassroomBounds{345,-270,575,-10};
+		constexpr EraserAttributeRect LargeExportBounds{345,-270,495,-10};
 		constexpr auto& ThemeColors=WhiteboardVisual::ThemeColors;
+		constexpr BarSurfaceButtonId TotalPageSurfaceButtons=60;
+		constexpr std::array<BarSurfaceButtonId,7> MoreButtonIds{6,7,8,18,19,20,21};
+		constexpr std::array<const wchar_t*,7> MoreIcons{
+			L"barCloseWhiteboard",L"barMinimize",L"barPalette",
+			L"barWbTools",L"barWbClassroom",L"barWbPages",L"barWbExport"};
+		constexpr std::array<BarSurfaceButtonId,11> PatternButtonIds{
+			15,16,17,22,23,24,25,26,27,28,29};
+		constexpr std::array<const wchar_t*,14> ToolIcons{
+			L"barSelect",L"barWbLasso",L"barWbImage",L"barWbText",
+			L"barWbSticky",L"barWbMindMap",L"barShapeSine",L"barShapeCube",
+			L"barWbRuler",L"barWbSetSquare",L"barWbProtractor",L"barWbCompass",
+			L"barWbSmartPen",L"barShapePolygon"};
+		constexpr std::array<const wchar_t*,9> ClassroomIcons{
+			L"barWbCurtain",L"barWbSpotlight",L"barWbMagnifier",
+			L"barWbScratch",L"barWbMiniBoard",L"barWbTimer",
+			L"barWbRollCall",L"barWbDice",L"barWbLot"};
+		constexpr std::array<const wchar_t*,6> ExportIcons{
+			L"barWbExportPdf",L"barWbExportImg",L"barWbExportImg",
+			L"barWbExportImg",L"barWbSaveProject",L"barWbOpenProject"};
+		constexpr int PanelOfButton(BarSurfaceButtonId id) noexcept
+		{
+			if(id<=5)return 0;
+			if(id<=8||(id>=18&&id<=21))return 1;
+			if(id<=17||(id>=22&&id<=31))return 2;
+			if(id>=32&&id<=45)return 3;
+			if(id>=46&&id<=54)return 4;
+			return 5;
+		}
+		constexpr int PreviewIndexOfButton(BarSurfaceButtonId id) noexcept
+		{
+			if(id>=9&&id<=17)return static_cast<int>(id-9);
+			if(id>=22&&id<=29)return static_cast<int>(id-13);
+			return -1;
+		}
+		constexpr double PatternTileHeightDip=52.0;
+		constexpr double PatternTileStepYDip=57.0;
+		constexpr EraserAttributeRect MoreRowRect(const EraserAttributeRect& menuRect,std::size_t row) noexcept
+		{
+			const double y=menuRect.top+5.0+static_cast<double>(row)*(ButtonOneSideDip+5.0);
+			return {menuRect.left+5.0,y,menuRect.right-5.0,y+ButtonOneSideDip};
+		}
+		void ApplyCompactTileVisual(BarButtonClass& button) noexcept
+		{
+			button.icon.color1.reset();
+			button.icon.w.SetDirect(20);
+			button.icon.h.SetDirect(20);
+			button.icon.y.SetDirect(-10);
+			button.name.y.SetDirect(12);
+			button.name.h.SetDirect(18);
+			button.name.size.SetDirect(11.5);
+		}
 		// 翻页场景跟踪器里唯一的分类键：成员登记表本帧有像素损伤（范围由开帧时并入的候选给出）。
 		constexpr DirtyVisualKey PageMembersDirtyKey=1;
 
@@ -101,8 +154,8 @@ namespace Inkeys::UI::Bar
 
 	struct PageSurfaceHitLayout
 	{
-		std::array<ButtonHitSnapshot,17> buttons{};
-		std::array<PanelFrame,3> panels{};
+		std::array<ButtonHitSnapshot,TotalPageSurfaceButtons> buttons{};
+		std::array<PanelFrame,6> panels{};
 		RECT logical{},presentation{};
 		float scale=1;
 		bool enabled=false;
@@ -111,27 +164,36 @@ namespace Inkeys::UI::Bar
 
 	struct BarPageSurface::Impl
 	{
-		// 白板菜单与主题面板的当前位置：内容尺寸不变，只随 More 按钮水平平移（遮蔽同名大尺寸基准）。
-		EraserAttributeRect MenuBounds=LargeMenuBounds,ThemeBounds=LargeThemeBounds,ThemeAnchor=LargeThemeAnchor;
-		// 列表只管理分页；两个属性面板仍是固定数组，没有第二份控件描述树。
+		// 白板菜单与子面板的当前位置：内容尺寸不变，只随 More 按钮水平平移（遮蔽同名大尺寸基准）。
+		EraserAttributeRect MenuBounds=LargeMenuBounds;
+		EraserAttributeRect ThemeBounds=LargeThemeBounds;
+		EraserAttributeRect ToolsBounds=LargeToolsBounds;
+		EraserAttributeRect ClassroomBounds=LargeClassroomBounds;
+		EraserAttributeRect ExportBounds=LargeExportBounds;
+		// 列表只管理分页；属性面板仍是固定数组，没有第二份控件描述树。
 		BarButtonListClass pagination;
 		std::array<std::shared_ptr<BarButtonClass>,5> pageButtons;
 		std::vector<std::shared_ptr<BarButtonClass>> paginationMembers,buttonRow;
 		std::array<BarSurfaceButtonId,4> paginationDrawOrder{2,3,4,5};
 		std::uint64_t layoutRevision=0;
-		std::array<BarButtonClass,3> actions;
-		std::array<BarButtonClass,9> previews;
-		std::array<UiShapeClass,9> previewBackgrounds;
-		std::array<std::wstring,17> iconNames;
+		std::array<BarButtonClass,7> actions;
+		std::array<BarButtonClass,17> previews;
+		std::array<UiShapeClass,17> previewBackgrounds;
+		BarButtonClass bgImageButton,clearBgButton;
+		std::array<BarButtonClass,14> toolButtons;
+		std::array<BarButtonClass,9> classroomButtons;
+		std::array<BarButtonClass,6> exportButtons;
+		std::array<std::wstring,TotalPageSurfaceButtons> iconNames;
 		UiWordClass pageTotal,unsaved;
 		std::array<UiWordClass,2> headings;
-		UiShapeClass root,menu,theme,divider,dragHandle;
-		BarAttributePanelMotion menuMotion,themeMotion;
-		std::array<Panel,3> panels{Panel{"Pagination"},Panel{"PageMore"},Panel{"PageTheme"}};
+		std::array<UiWordClass,3> subHeadings;
+		UiShapeClass root,menu,theme,tools,classroom,exportPanel,divider,dragHandle;
+		BarAttributePanelMotion menuMotion,themeMotion,toolsMotion,classroomMotion,exportMotion;
+		std::array<Panel,6> panels{Panel{"Pagination"},Panel{"PageMore"},Panel{"PageTheme"},Panel{"PageTools"},Panel{"PageClassroom"},Panel{"PageExport"}};
 		// 绘制由后到前；输入优先级独立，根栏的留白仍挡住菜单。
-		PanelStack panelStack{{0,&panels[0],2,2},{1,&panels[1],1,1},{2,&panels[2],0,0}};
-		BarAttributePanelFrame menuFrame,themeFrame;
-		EraserSurfacePose menuPose,themePose;
+		PanelStack panelStack{{0,&panels[0],5,5},{1,&panels[1],4,4},{2,&panels[2],3,3},{3,&panels[3],2,2},{4,&panels[4],1,1},{5,&panels[5],0,0}};
+		BarAttributePanelFrame menuFrame,themeFrame,toolsFrame,classroomFrame,exportFrame;
+		EraserSurfacePose menuPose,themePose,toolsPose,classroomPose,exportPose;
 		UIRendering renderer{MakeBarLocalizedTypographyServices()};
 		// 宿主持有的帧目标（不拥有）；renderer 经 BindFrameTarget 绑定上去，宿主驱动帧生命周期。
 		FrameTarget* boundTarget=nullptr;
@@ -191,8 +253,8 @@ namespace Inkeys::UI::Bar
 			if(!frame.enabled)return 0;
 			const double x=point.x/frame.scale,y=point.y/frame.scale;
 			const int panel=FrontPanel(frame,x,y);if(panel<0)return 0;
-			const BarSurfaceButtonId first=panel==0?1:panel==1?6:9,last=panel==0?5:panel==1?8:17;
-			for(auto id=first;id<=last;++id)if(HitTestButton(frame.buttons[id-1],x,y))return id;
+			for(BarSurfaceButtonId id=1;id<=TotalPageSurfaceButtons;++id)
+				if(PanelOfButton(id)==panel&&HitTestButton(frame.buttons[id-1],x,y))return id;
 			return 0;
 		}
 		PageSurfaceHitLayout candidate,committed,capturedCandidate;
@@ -241,7 +303,57 @@ namespace Inkeys::UI::Bar
 			if(std::isfinite(cs)&&cs>1.0){const double gx=r.Width()*(cs-1)/2,gy=r.Height()*(cs-1)/2;r={r.left-gx,r.top-gy,r.right+gx,r.bottom+gy};}
 			return r;
 		}
-		EraserSurfacePose PoseOf(int group) const noexcept{return group==1?menuPose:group==2?themePose:EraserSurfacePose{};}
+		EraserSurfacePose PoseOf(int group) const noexcept
+		{
+			switch(group){
+			case 1: return menuPose;
+			case 2: return themePose;
+			case 3: return toolsPose;
+			case 4: return classroomPose;
+			case 5: return exportPose;
+			default: return {};
+			}
+		}
+		const BarAttributePanelFrame& FrameOf(int group) const noexcept
+		{
+			switch(group){
+			case 2: return themeFrame;
+			case 3: return toolsFrame;
+			case 4: return classroomFrame;
+			case 5: return exportFrame;
+			default: return menuFrame;
+			}
+		}
+		BarAttributePanelMotion& MotionOf(int group) noexcept
+		{
+			switch(group){
+			case 2: return themeMotion;
+			case 3: return toolsMotion;
+			case 4: return classroomMotion;
+			case 5: return exportMotion;
+			default: return menuMotion;
+			}
+		}
+		const EraserAttributeRect& BoundsOfPanel(int group) const noexcept
+		{
+			switch(group){
+			case 2: return ThemeBounds;
+			case 3: return ToolsBounds;
+			case 4: return ClassroomBounds;
+			case 5: return ExportBounds;
+			default: return MenuBounds;
+			}
+		}
+		UiShapeClass& SurfaceOfPanel(int group) noexcept
+		{
+			switch(group){
+			case 2: return theme;
+			case 3: return tools;
+			case 4: return classroom;
+			case 5: return exportPanel;
+			default: return menu;
+			}
+		}
 		EraserAttributeRect DragHandleRect() noexcept
 		{
 			const auto r=Bounds(pageButtons[0]->button);const bool vertical=r.Width()<=r.Height();
@@ -260,15 +372,15 @@ namespace Inkeys::UI::Bar
 			});
 			// 分页根栏：PPT 闲置淡化只作用于根栏与分页按钮（浮层先于它绘制）。
 			const auto rootGroup=visuals.AddGroup([this](VisualGroupSample& out){out.visible=true;out.state.Real(idleFade.val);},top);
-			// 菜单 / 主题浮层：姿态、浮层透明度层、字号目标姿态；与 DrawGroup 一致，不可见时整组不画。
-			auto popup=[this,top](bool child){
-				return visuals.AddGroup([this,child](VisualGroupSample& out){
-					const auto& frame=child?themeFrame:menuFrame;const double alpha=panels[child?2:1].Opacity();
+			// 菜单 / 子面板浮层：姿态、浮层透明度层、字号目标姿态；与 DrawGroup 一致，不可见时整组不画。
+			auto popup=[this,top](int panelId){
+				return visuals.AddGroup([this,panelId](VisualGroupSample& out){
+					const auto& frame=FrameOf(panelId);const double alpha=panels[panelId].Opacity();
 					out.visible=frame.visible&&alpha>0.0001;if(!out.visible)return;
-					const auto pose=child?themePose:menuPose;auto& w=out.state;
+					const auto pose=PoseOf(panelId);auto& w=out.state;
 					w.Real(pose.x);w.Real(pose.y);w.Real(pose.scale);w.Real(alpha);w.Real(frame.expandedPose.scale);
 				},top);};
-			const auto menuGroup=popup(false),themeGroup=popup(true);
+			const auto menuGroup=popup(1),themeGroup=popup(2),toolsGroup=popup(3),classroomGroup=popup(4),exportGroup=popup(5);
 			auto shapeEntry=[this](VisualGroupId group,UiShapeClass* shape,int poseGroup,std::function<bool()> gate,const char* name){
 				(void)visuals.Add(group,[this,shape,poseGroup,gate=std::move(gate)](VisualSample& out){
 					if((gate&&!gate())||!IsVisuallyDrawn(*shape))return;
@@ -279,10 +391,10 @@ namespace Inkeys::UI::Bar
 				VisualSamplerContext context;
 				context.zoom=[this,poseGroup]{return scale*PoseOf(poseGroup).scale;};
 				context.map=[this,poseGroup](const RECT& local){return MapPose(local,PoseOf(poseGroup));};
-				if(id>=9){
-					// 主题预览：底色块（underlay）与底纹在按钮基础部件之外独立绘制——按钮底板常态透明、
-					// 图标与文字都很小，底色块须自己贡献可见性与包络（在同一按压变换内）。
-					const std::size_t i=id-9;
+				const int previewSlot=PreviewIndexOfButton(id);
+				if(previewSlot>=0){
+					// 主题预览：底色块（underlay）与底纹在按钮基础部件之外独立绘制。
+					const std::size_t i=static_cast<std::size_t>(previewSlot);
 					auto inner=MakeButtonVisualSampler(Button(id),context);
 					(void)visuals.Add(group,[this,i,id,poseGroup,inner=std::move(inner)](VisualSample& out){
 						inner(out);
@@ -290,7 +402,6 @@ namespace Inkeys::UI::Bar
 						const bool underlayDrawn=IsVisuallyDrawn(underlay),patternDrawn=i>=6;
 						if(!underlayDrawn&&!patternDrawn)return;
 						auto& button=Button(id);const auto b=Bounds(button.button);
-						// 底色块按自身宽高画在按钮继承位置；底纹画满按钮矩形。
 						EraserAttributeRect local=b;
 						if(underlayDrawn){local.right=(std::max)(local.right,b.left+underlay.w.val);local.bottom=(std::max)(local.bottom,b.top+underlay.h.val);}
 						RECT r=LocalPixels(local,PoseOf(poseGroup));
@@ -307,13 +418,11 @@ namespace Inkeys::UI::Bar
 			};
 			shapeEntry(rootGroup,&root,0,{},"page.root");
 			shapeEntry(rootGroup,&dragHandle,0,[this]{return !content.whiteboard;},"page.drag-handle");
-			// 绘制顺序（paginationDrawOrder）只含 2..5；1 号是拖柄的命中区，拖柄单独绘制。
 			for(BarSurfaceButtonId id=2;id<=5;++id)buttonEntry(rootGroup,id,0,"page.button");
 			(void)visuals.Add(rootGroup,[this](VisualSample& out){
 				if(!(content.whiteboard&&content.surface==0&&content.unsaved)||!IsVisuallyDrawn(unsaved))return;
 				out.visible=true;out.bounds=LocalPixels(WordLocal(unsaved,5,-32),{});WriteVisualState(out.state,unsaved,false);
 			},"page.unsaved");
-			// 加载环：页码按钮内侧的弧，按相位推导；包络与旧 ringDamage 相同（按钮 ± 抗锯齿外扩）。
 			(void)visuals.Add(rootGroup,[this](VisualSample& out){
 				if(!(indicator.Ring()>0)||ringFailed)return;
 				auto& button=pageButtons[2]->button;const auto r=Bounds(button);constexpr float reach=PageLoadingStyle::AntialiasOutset;
@@ -325,7 +434,7 @@ namespace Inkeys::UI::Bar
 				w.Color(GetThemeColor(ThemeColorEnum::IconPrimary));
 			},"page.ring");
 			shapeEntry(menuGroup,&menu,1,{},"page.menu");
-			for(BarSurfaceButtonId id=6;id<=8;++id)buttonEntry(menuGroup,id,1,"page.menu-button");
+			for(const auto id:MoreButtonIds)buttonEntry(menuGroup,id,1,"page.menu-button");
 			shapeEntry(themeGroup,&theme,2,{},"page.theme");
 			shapeEntry(themeGroup,&divider,2,{},"page.divider");
 			for(std::size_t i=0;i<headings.size();++i)
@@ -335,6 +444,28 @@ namespace Inkeys::UI::Bar
 					WriteVisualState(out.state,word,false);
 				},"page.heading");
 			for(BarSurfaceButtonId id=9;id<=17;++id)buttonEntry(themeGroup,id,2,"page.preview");
+			for(BarSurfaceButtonId id=22;id<=31;++id)buttonEntry(themeGroup,id,2,"page.preview");
+			shapeEntry(toolsGroup,&tools,3,{},"page.tools");
+			(void)visuals.Add(toolsGroup,[this](VisualSample& out){
+				auto& word=subHeadings[0];if(!IsVisuallyDrawn(word))return;
+				out.visible=true;out.bounds=LocalPixels(WordLocal(word,ToolsBounds.left+5,ToolsBounds.top+5),toolsPose);
+				WriteVisualState(out.state,word,false);
+			},"page.tools-heading");
+			for(BarSurfaceButtonId id=32;id<=45;++id)buttonEntry(toolsGroup,id,3,"page.tool-button");
+			shapeEntry(classroomGroup,&classroom,4,{},"page.classroom");
+			(void)visuals.Add(classroomGroup,[this](VisualSample& out){
+				auto& word=subHeadings[1];if(!IsVisuallyDrawn(word))return;
+				out.visible=true;out.bounds=LocalPixels(WordLocal(word,ClassroomBounds.left+5,ClassroomBounds.top+5),classroomPose);
+				WriteVisualState(out.state,word,false);
+			},"page.classroom-heading");
+			for(BarSurfaceButtonId id=46;id<=54;++id)buttonEntry(classroomGroup,id,4,"page.classroom-button");
+			shapeEntry(exportGroup,&exportPanel,5,{},"page.export");
+			(void)visuals.Add(exportGroup,[this](VisualSample& out){
+				auto& word=subHeadings[2];if(!IsVisuallyDrawn(word))return;
+				out.visible=true;out.bounds=LocalPixels(WordLocal(word,ExportBounds.left+5,ExportBounds.top+5),exportPose);
+				WriteVisualState(out.state,word,false);
+			},"page.export-heading");
+			for(BarSurfaceButtonId id=55;id<=60;++id)buttonEntry(exportGroup,id,5,"page.export-button");
 		}
 		// 准备本帧登记表：必须在最后一次布局/内容/反馈更新之后、宿主开帧与判断旧候选之前。
 		void PrepareVisuals()
@@ -343,7 +474,7 @@ namespace Inkeys::UI::Bar
 			if(!visualsRegistered)RegisterVisuals();
 			// 绘制时才解析的派生几何先按同一公式写入（绘制时以相同输入重写同值）。
 			// 页码按钮的总页数槽是次文字，须随按钮一起解析（与 DrawButton 传入的 options.secondary 一致）。
-			for(BarSurfaceButtonId id=2;id<=17;++id){auto& button=Button(id);(void)PrepareButtonVisualInheritance(button,Inherit(button.button),id==3?&pageTotal:nullptr);}
+			for(BarSurfaceButtonId id=2;id<=TotalPageSurfaceButtons;++id){auto& button=Button(id);(void)PrepareButtonVisualInheritance(button,Inherit(button.button),id==3?&pageTotal:nullptr);}
 			if(!content.whiteboard)SetShapeBounds(dragHandle,DragHandleRect(),0,true);
 			const auto attempt=visuals.Prepare();
 			// 管线账本：只保存候选（开帧时并入）；有成员损伤时登记分类键，否则分类会把有登记的动画帧判为未分类整块。
@@ -367,18 +498,28 @@ namespace Inkeys::UI::Bar
 			root.residentSurface=true;
 			InitializeShape(menu,MenuBounds,surface,BarMainBarCornerRadiusDip,0.95,GetThemeSurfaceFrameOpacity(BarMainBarFrameOpacity));
 			InitializeShape(theme,ThemeBounds,surface,BarMainBarCornerRadiusDip,0.95,GetThemeSurfaceFrameOpacity(BarMainBarFrameOpacity));
+			InitializeShape(tools,ToolsBounds,surface,BarMainBarCornerRadiusDip,0.95,GetThemeSurfaceFrameOpacity(BarMainBarFrameOpacity));
+			InitializeShape(classroom,ClassroomBounds,surface,BarMainBarCornerRadiusDip,0.95,GetThemeSurfaceFrameOpacity(BarMainBarFrameOpacity));
+			InitializeShape(exportPanel,ExportBounds,surface,BarMainBarCornerRadiusDip,0.95,GetThemeSurfaceFrameOpacity(BarMainBarFrameOpacity));
 			panels[0].BindFrame(root);panels[1].BindFrame(menu);panels[2].BindFrame(theme);
+			panels[3].BindFrame(tools);panels[4].BindFrame(classroom);panels[5].BindFrame(exportPanel);
 			InitializeShape(divider,{LargeThemeBounds.left+5,LargeThemeBounds.top+185,LargeThemeBounds.right-5,LargeThemeBounds.top+186},
 				GetThemeColor(ThemeColorEnum::SurfaceFrame),0.5,0.30);
 			InitializeShape(dragHandle,{5,5,7,25},GetThemeColor(ThemeColorEnum::SurfaceFrame),1,0.72);
 			for(auto& button:pageButtons) InitializeButton(*button);
 			for(auto& button:actions) InitializeButton(button);
 			for(auto& button:previews) InitializeButton(button);
+			InitializeButton(bgImageButton);
+			InitializeButton(clearBgButton);
+			for(auto& button:toolButtons) InitializeButton(button);
+			for(auto& button:classroomButtons) InitializeButton(button);
+			for(auto& button:exportButtons) InitializeButton(button);
 			const auto text=GetThemeColor(ThemeColorEnum::TextPrimary);
 			pageTotal.Initialization(0,20,70,25,L"",13,text);
 			unsaved.Initialization(5,-32,295,27,L"",14,text);
-			// 白板主题分区标题与主栏标题同为 13 DIP 粗体。
+			// 白板子面板分区标题与主栏标题同为 13 DIP 粗体。
 			for(auto& word:headings){word.Initialization(0,0,220,25,L"",ButtonTwoTwoLabelFontSizeDip,text);word.enable.Initialization(true);}
+			for(std::size_t i=0;i<subHeadings.size();++i){subHeadings[i].Initialization(0,0,i==2?140.0:220.0,25,L"",ButtonTwoTwoLabelFontSizeDip,text);subHeadings[i].enable.Initialization(true);}
 			unsaved.enable.Initialization(true);
 			for(auto& shape:previewBackgrounds){InitializeShape(shape,{0,0,70,70},RGB(18,59,50),4,1,1);shape.frameRendering=UiFrameRenderingEnum::Solid;}
 		}
@@ -397,7 +538,14 @@ namespace Inkeys::UI::Bar
 		{
 			if(id<=5)return *pageButtons[id-1];
 			if(id<=8)return actions[id-6];
-			return previews[id-9];
+			if(id<=17)return previews[id-9];
+			if(id<=21)return actions[id-15];
+			if(id<=29)return previews[id-13];
+			if(id==30)return bgImageButton;
+			if(id==31)return clearBgButton;
+			if(id<=45)return toolButtons[id-32];
+			if(id<=54)return classroomButtons[id-46];
+			return exportButtons[id-55];
 		}
 		void UpdatePaginationDrawOrder() noexcept
 		{
@@ -416,7 +564,10 @@ namespace Inkeys::UI::Bar
 		bool PropertyButtonEnabled(BarSurfaceButtonId id) const noexcept
 		{
 			if(id<6)return true;
-			return content.whiteboard&&content.surface==0&&(id<9?content.menu!=0:content.menu==2);
+			if(!content.whiteboard||content.surface!=0)return false;
+			const int panel=PanelOfButton(id);
+			if(panel==1)return content.menu!=0;
+			return content.menu==panel;
 		}
 		LightingSubscriptionTarget SnapshotLightingTarget() const
 		{
@@ -462,8 +613,8 @@ namespace Inkeys::UI::Bar
 		void ConfigureButtonContent(BarButtonClass& button,const std::wstring& icon,
 			const std::wstring& label,double angle,double duration,bool direct)
 		{
-			std::size_t slot=0;for(;slot<17;++slot)if(&Button(static_cast<BarSurfaceButtonId>(slot+1))==&button)break;
-			if(slot<17&&iconNames[slot]!=icon){
+			std::size_t slot=0;for(;slot<TotalPageSurfaceButtons;++slot)if(&Button(static_cast<BarSurfaceButtonId>(slot+1))==&button)break;
+			if(slot<TotalPageSurfaceButtons&&iconNames[slot]!=icon){
 				if(!icon.empty()){
 					if(iconNames[slot].empty()||direct)button.icon.InitializationFromResource(L"UI",icon);
 					else button.icon.TransitionToResource(L"UI",icon);
@@ -574,11 +725,18 @@ namespace Inkeys::UI::Bar
 				text(4,wb&&next.nextIsAdd?L"barAdd":(!wb&&next.nextIsEndShow?L"barEndShow":L"barMore"),standard?next.nextLabel:L"",
 					(wb&&next.nextIsAdd)||(!wb&&next.nextIsEndShow)?0:(vertical&&!wb?180:90));
 			if(content.moreLabel!=next.moreLabel)text(5,L"barMenu",standard?next.moreLabel:L"");
-			const wchar_t* icons[]={L"barCloseWhiteboard",L"barMinimize",L"barPalette"};
-			for(std::size_t i=0;i<actions.size();++i)if(content.actionLabels[i]!=next.actionLabels[i])text(static_cast<BarSurfaceButtonId>(6+i),icons[i],next.actionLabels[i]);
-			for(std::size_t i=0;i<next.patternLabels.size();++i)if(content.patternLabels[i]!=next.patternLabels[i])text(static_cast<BarSurfaceButtonId>(15+i),L"colorSelect",next.patternLabels[i]);
+			for(std::size_t i=0;i<actions.size();++i)if(content.actionLabels[i]!=next.actionLabels[i])text(MoreButtonIds[i],MoreIcons[i],next.actionLabels[i]);
+			for(std::size_t i=0;i<PatternButtonIds.size();++i)if(content.patternLabels[i]!=next.patternLabels[i])text(PatternButtonIds[i],L"colorSelect",next.patternLabels[i]);
+			if(content.bgImageLabel!=next.bgImageLabel)text(30,L"barWbBgImage",next.bgImageLabel);
+			if(content.clearBgLabel!=next.clearBgLabel)text(31,L"barCloseWhiteboard",next.clearBgLabel);
+			for(std::size_t i=0;i<toolButtons.size();++i)if(content.toolLabels[i]!=next.toolLabels[i])text(static_cast<BarSurfaceButtonId>(32+i),ToolIcons[i],next.toolLabels[i]);
+			for(std::size_t i=0;i<classroomButtons.size();++i)if(content.classroomLabels[i]!=next.classroomLabels[i])text(static_cast<BarSurfaceButtonId>(46+i),ClassroomIcons[i],next.classroomLabels[i]);
+			for(std::size_t i=0;i<exportButtons.size();++i)if(content.exportLabels[i]!=next.exportLabels[i])text(static_cast<BarSurfaceButtonId>(55+i),ExportIcons[i],next.exportLabels[i]);
 			for(std::size_t i=0;i<headings.size();++i)if(content.sectionLabels[i]!=next.sectionLabels[i]){
 				headings[i].SetStringImmediate(next.sectionLabels[i]);
+			}
+			for(std::size_t i=0;i<subHeadings.size();++i)if(content.subPanelHeadings[i]!=next.subPanelHeadings[i]){
+				subHeadings[i].SetStringImmediate(next.subPanelHeadings[i]);
 			}
 			if(content.unsavedLabel!=next.unsavedLabel||content.unsaved!=next.unsaved){
 				unsaved.SetStringImmediate(next.unsavedLabel);
@@ -589,9 +747,13 @@ namespace Inkeys::UI::Bar
 					previewBackgrounds[i].fill->SetDirect(RGB((rgb>>16)&255,(rgb>>8)&255,rgb&255));
 			}
 			content=next;(void)RefreshDisplayedText();
-			const bool menuChanged=menuMotion.Retarget(wb&&next.surface==0&&next.menu!=0,UiDefaultOperationDur);
-			const bool themeChanged=themeMotion.Retarget(wb&&next.surface==0&&next.menu==2,UiDefaultOperationDur,&menuMotion.Timeline());
-			if(menuChanged||themeChanged)FullDamage();
+			const bool open=wb&&next.surface==0;
+			const bool menuChanged=menuMotion.Retarget(open&&next.menu!=0,UiDefaultOperationDur);
+			const bool themeChanged=themeMotion.Retarget(open&&next.menu==2,UiDefaultOperationDur,&menuMotion.Timeline());
+			const bool toolsChanged=toolsMotion.Retarget(open&&next.menu==3,UiDefaultOperationDur,&menuMotion.Timeline());
+			const bool classroomChanged=classroomMotion.Retarget(open&&next.menu==4,UiDefaultOperationDur,&menuMotion.Timeline());
+			const bool exportChanged=exportMotion.Retarget(open&&next.menu==5,UiDefaultOperationDur,&menuMotion.Timeline());
+			if(menuChanged||themeChanged||toolsChanged||classroomChanged||exportChanged)FullDamage();
 		}
 		void Configure(const BarPageSurfaceContent& next,double duration)
 		{
@@ -633,16 +795,22 @@ namespace Inkeys::UI::Bar
 				const EraserAttributeRect drag{start,gap,start+lane,row.height-gap};
 				rects[0]=vertical?EraserAttributeRect{drag.top,drag.left,drag.bottom,drag.right}:drag;
 			}
-			// 白板菜单与主题面板随 More 按钮中心水平平移；大尺寸偏移为 0，保持原坐标。
+			// 白板菜单与子面板随 More 按钮中心水平平移；大尺寸偏移为 0，保持原坐标。
 			{
 				const double dx=standard?0.0:EraserRectCenterX(rects[4])-EraserRectCenterX(LargeMenuBounds);
 				// 与翻页栏的间隙同主栏属性窗（attachedGap：大 10、小 5），基准按大尺寸给出。
 				const double dy=BarLargeSizeMetrics.attachedGap-sizeMetrics.attachedGap;
-				MenuBounds={LargeMenuBounds.left+dx,LargeMenuBounds.top+dy,LargeMenuBounds.right+dx,LargeMenuBounds.bottom+dy};
-				ThemeBounds={LargeThemeBounds.left+dx,LargeThemeBounds.top+dy,LargeThemeBounds.right+dx,LargeThemeBounds.bottom+dy};
-				ThemeAnchor={LargeThemeAnchor.left+dx,LargeThemeAnchor.top+dy,LargeThemeAnchor.right+dx,LargeThemeAnchor.bottom+dy};
-				// 弹层底板与主题分割线与内容同步平移（大尺寸目标与原值相同，不产生变化）。
-				SetShapeBounds(menu,MenuBounds,0,true);SetShapeBounds(theme,ThemeBounds,0,true);
+				const auto shift=[dx,dy](const EraserAttributeRect& r){return EraserAttributeRect{r.left+dx,r.top+dy,r.right+dx,r.bottom+dy};};
+				MenuBounds=shift(LargeMenuBounds);
+				ThemeBounds=shift(LargeThemeBounds);
+				ToolsBounds=shift(LargeToolsBounds);
+				ClassroomBounds=shift(LargeClassroomBounds);
+				ExportBounds=shift(LargeExportBounds);
+				SetShapeBounds(menu,MenuBounds,0,true);
+				SetShapeBounds(theme,ThemeBounds,0,true);
+				SetShapeBounds(tools,ToolsBounds,0,true);
+				SetShapeBounds(classroom,ClassroomBounds,0,true);
+				SetShapeBounds(exportPanel,ExportBounds,0,true);
 				SetShapeBounds(divider,{ThemeBounds.left+5,ThemeBounds.top+185,ThemeBounds.right-5,ThemeBounds.top+186},0,true);
 			}
 			SetShapeBounds(root,rootRect,duration,direct);
@@ -687,77 +855,125 @@ namespace Inkeys::UI::Bar
 				if(button->button.framePct)button->button.framePct->SetDirect(0);
 				if(button->button.frameLightPct)button->button.frameLightPct->SetDirect(0);
 			}
-			const wchar_t* icons[]={L"barCloseWhiteboard",L"barMinimize",L"barPalette"};
 			for(std::size_t i=0;i<actions.size();++i){
-				const double y=MenuBounds.top+5+i*(ButtonOneSideDip+5);
-				ConfigureButton(actions[i],ButtonVisualLayoutKind::StandardFourOne,{MenuBounds.left+5,y,MenuBounds.right-5,y+32.5},icons[i],next.actionLabels[i],0,0,true);
+				ConfigureButton(actions[i],ButtonVisualLayoutKind::StandardFourOne,MoreRowRect(MenuBounds,i),MoreIcons[i],next.actionLabels[i],0,0,true);
 			}
+			const bool lightPreview=GetThemeLightWeight()>0.5;
 			for(std::size_t i=0;i<previews.size();++i){
-				const double x=ThemeBounds.left+5+(i%3)*75;
-				const double y=ThemeBounds.top+(i<6?35.0+(i/3)*75:221.0);
-				ConfigureButton(previews[i],ButtonVisualLayoutKind::StandardTwoTwo,{x,y,x+70,y+70},L"colorSelect",i<6?L"":next.patternLabels[i-6],0,0,true);
-				previews[i].icon.color1.reset();previews[i].icon.w.SetDirect(30);previews[i].icon.h.SetDirect(30);
-				previews[i].icon.y.SetDirect(i<6?0:ButtonTwoTwoIconOffsetYDip);
-				previewBackgrounds[i].fill->SetDirect(i<6?RGB((ThemeColors[i]>>16)&255,(ThemeColors[i]>>8)&255,ThemeColors[i]&255):
+				const bool isColor=i<6;
+				const std::size_t localIdx=isColor?i:(i-6);
+				const double x=ThemeBounds.left+5+static_cast<double>(localIdx%3)*75.0;
+				const double y=isColor?(ThemeBounds.top+35.0+static_cast<double>(localIdx/3)*75.0):(ThemeBounds.top+221.0+static_cast<double>(localIdx/3)*PatternTileStepYDip);
+				const double h=isColor?70.0:PatternTileHeightDip;
+				ConfigureButton(previews[i],ButtonVisualLayoutKind::StandardTwoTwo,{x,y,x+70,y+h},L"colorSelect",isColor?L"":next.patternLabels[localIdx],0,0,true);
+				if(isColor){
+					previews[i].icon.color1.reset();previews[i].icon.w.SetDirect(30);previews[i].icon.h.SetDirect(30);
+					previews[i].icon.y.SetDirect(0);
+				}else{
+					ApplyCompactTileVisual(previews[i]);
+				}
+				previewBackgrounds[i].fill->SetDirect(isColor?RGB((ThemeColors[i]>>16)&255,(ThemeColors[i]>>8)&255,ThemeColors[i]&255):
 					RGB((next.backgroundRgb>>16)&255,(next.backgroundRgb>>8)&255,next.backgroundRgb&255));
-				// 浅色用色块边框角色（约 18% 黑）；深色保持原 #909090 实线。
-				const bool lightPreview=GetThemeLightWeight()>0.5;
 				previewBackgrounds[i].frame->SetDirect(lightPreview?GetThemeColor(ThemeColorEnum::SwatchFrame):RGB(144,144,144));
 				previewBackgrounds[i].framePct->SetDirect(lightPreview?0.18:1.0);
 				SetShapeBounds(previewBackgrounds[i],Bounds(previews[i].button),0,true);
 			}
+			{
+				const double bx=ThemeBounds.left+5.0+2.0*75.0;
+				const double by=ThemeBounds.top+221.0+3.0*PatternTileStepYDip;
+				ConfigureButton(bgImageButton,ButtonVisualLayoutKind::StandardTwoTwo,{bx,by,bx+70.0,by+PatternTileHeightDip},L"barWbBgImage",next.bgImageLabel,0,0,true);
+				ApplyCompactTileVisual(bgImageButton);
+				const double cy=ThemeBounds.top+449.5;
+				ConfigureButton(clearBgButton,ButtonVisualLayoutKind::StandardFourOne,{ThemeBounds.left+5.0,cy,ThemeBounds.right-5.0,cy+ButtonOneSideDip},L"barCloseWhiteboard",next.clearBgLabel,0,0,true);
+			}
+			for(std::size_t i=0;i<toolButtons.size();++i){
+				const double x=ToolsBounds.left+5.0+static_cast<double>(i%3)*75.0;
+				const double y=ToolsBounds.top+35.0+static_cast<double>(i/3)*75.0;
+				ConfigureButton(toolButtons[i],ButtonVisualLayoutKind::StandardTwoTwo,{x,y,x+70.0,y+70.0},ToolIcons[i],next.toolLabels[i],0,0,true);
+			}
+			for(std::size_t i=0;i<classroomButtons.size();++i){
+				const double x=ClassroomBounds.left+5.0+static_cast<double>(i%3)*75.0;
+				const double y=ClassroomBounds.top+35.0+static_cast<double>(i/3)*75.0;
+				ConfigureButton(classroomButtons[i],ButtonVisualLayoutKind::StandardTwoTwo,{x,y,x+70.0,y+70.0},ClassroomIcons[i],next.classroomLabels[i],0,0,true);
+			}
+			for(std::size_t i=0;i<exportButtons.size();++i){
+				const double y=ExportBounds.top+35.0+static_cast<double>(i)*(ButtonOneSideDip+5.0);
+				ConfigureButton(exportButtons[i],ButtonVisualLayoutKind::StandardFourOne,{ExportBounds.left+5.0,y,ExportBounds.right-5.0,y+ButtonOneSideDip},ExportIcons[i],next.exportLabels[i],0,0,true);
+			}
 			for(std::size_t i=0;i<headings.size();++i){headings[i].content.SetVal(next.sectionLabels[i]);headings[i].content.SetTar(next.sectionLabels[i]);}
+			for(std::size_t i=0;i<subHeadings.size();++i){subHeadings[i].content.SetVal(next.subPanelHeadings[i]);subHeadings[i].content.SetTar(next.subPanelHeadings[i]);}
 			unsaved.content.SetVal(next.unsavedLabel);unsaved.content.SetTar(next.unsavedLabel);
 			content=next;initialized=true;backgroundOnly=false;
-			menuMotion.Retarget(wb&&left&&next.menu!=0,UiDefaultOperationDur);
-			themeMotion.Retarget(wb&&left&&next.menu==2,UiDefaultOperationDur,&menuMotion.Timeline());
+			const bool open=wb&&left;
+			menuMotion.Retarget(open&&next.menu!=0,UiDefaultOperationDur);
+			themeMotion.Retarget(open&&next.menu==2,UiDefaultOperationDur,&menuMotion.Timeline());
+			toolsMotion.Retarget(open&&next.menu==3,UiDefaultOperationDur,&menuMotion.Timeline());
+			classroomMotion.Retarget(open&&next.menu==4,UiDefaultOperationDur,&menuMotion.Timeline());
+			exportMotion.Retarget(open&&next.menu==5,UiDefaultOperationDur,&menuMotion.Timeline());
 			FullDamage();
 		}
 		void RefreshGeometry()
 		{
 			const auto old=presentation;
 			const auto moreButton = Bounds(pageButtons[4]->button);
-			// 弹层在大小尺寸下都用标准尺寸（1×4、2×2 按钮），小尺寸只随“更多”按钮水平平移，不缩放。
 			menuFrame=UiResolvePanelFrame(menuMotion,MenuBounds,moreButton,60);
-			themeFrame=UiResolvePanelFrame(themeMotion,ThemeBounds,ThemeAnchor,60,&menuFrame);
-			menuPose=menuFrame.pose;themePose=themeFrame.pose;
+			themeFrame=UiResolvePanelFrame(themeMotion,ThemeBounds,MoreRowRect(MenuBounds,2),60,&menuFrame);
+			toolsFrame=UiResolvePanelFrame(toolsMotion,ToolsBounds,MoreRowRect(MenuBounds,3),60,&menuFrame);
+			classroomFrame=UiResolvePanelFrame(classroomMotion,ClassroomBounds,MoreRowRect(MenuBounds,4),60,&menuFrame);
+			exportFrame=UiResolvePanelFrame(exportMotion,ExportBounds,MoreRowRect(MenuBounds,6),60,&menuFrame);
+			menuPose=menuFrame.pose;themePose=themeFrame.pose;toolsPose=toolsFrame.pose;classroomPose=classroomFrame.pose;exportPose=exportFrame.pose;
 			RECT extent=Pixels(Bounds(root),scale);
-			// 小尺寸长边为非整数 DIP（如 192.5）：根外框按 PageControl 布局同一 lround 取整，
-			// 否则呈现外框比目标多 1 px，拖动到位判定与保存交接永远不成立；多出的小数像素落在外扩内。
 			if(content.compact){const auto r=Bounds(root);
 				extent={static_cast<LONG>(std::lround(r.left*scale)),static_cast<LONG>(std::lround(r.top*scale)),
 					static_cast<LONG>(std::lround(r.right*scale)),static_cast<LONG>(std::lround(r.bottom*scale))};}
 			if(menuFrame.visible&&menuFrame.opacity>0.0001)DirtyRegionTracker::UnionInPlace(extent,Pixels(menuPose.Apply(MenuBounds),scale));
 			if(themeFrame.visible&&themeFrame.opacity>0.0001)DirtyRegionTracker::UnionInPlace(extent,Pixels(themePose.Apply(ThemeBounds),scale));
+			if(toolsFrame.visible&&toolsFrame.opacity>0.0001)DirtyRegionTracker::UnionInPlace(extent,Pixels(toolsPose.Apply(ToolsBounds),scale));
+			if(classroomFrame.visible&&classroomFrame.opacity>0.0001)DirtyRegionTracker::UnionInPlace(extent,Pixels(classroomPose.Apply(ClassroomBounds),scale));
+			if(exportFrame.visible&&exportFrame.opacity>0.0001)DirtyRegionTracker::UnionInPlace(extent,Pixels(exportPose.Apply(ExportBounds),scale));
 			if(content.whiteboard&&content.surface==0&&content.unsaved)DirtyRegionTracker::UnionInPlace(extent,Pixels({5,-32,300,0},scale));
 			presentation=extent;OffsetRect(&presentation,logical.left,logical.top);InflateRect(&presentation,Outset(),Outset());
 			candidate={};candidate.logical=logical;candidate.presentation=presentation;candidate.scale=scale;candidate.enabled=opacity.val>0.0001;
-			const std::array<EraserAttributeRect,3> panelRects{Bounds(root),menuPose.Apply(MenuBounds),themePose.Apply(ThemeBounds)};
-			// 小尺寸翻页背景与主栏同为 5.25 DIP 同心圆角；大尺寸保持 8。
+			const std::array<EraserAttributeRect,6> panelRects{
+				Bounds(root),menuPose.Apply(MenuBounds),themePose.Apply(ThemeBounds),
+				toolsPose.Apply(ToolsBounds),classroomPose.Apply(ClassroomBounds),exportPose.Apply(ExportBounds)};
 			const double rootRadius=content.compact?ResolveBarSizeMetrics(BarSizeMode::Compact).barCornerRadius:BarMainBarCornerRadiusDip;
-			const std::array<double,3> panelRadii{backgroundOnly?background.cornerRadiusDip:rootRadius,
-				BarMainBarCornerRadiusDip*menuPose.scale,BarMainBarCornerRadiusDip*themePose.scale};
-			const std::array<bool,3> panelVisible{candidate.enabled,menuFrame.visible&&menuFrame.opacity>0.0001,themeFrame.visible&&themeFrame.opacity>0.0001};
+			const std::array<double,6> panelRadii{
+				backgroundOnly?background.cornerRadiusDip:rootRadius,
+				BarMainBarCornerRadiusDip*menuPose.scale,BarMainBarCornerRadiusDip*themePose.scale,
+				BarMainBarCornerRadiusDip*toolsPose.scale,BarMainBarCornerRadiusDip*classroomPose.scale,
+				BarMainBarCornerRadiusDip*exportPose.scale};
+			const std::array<bool,6> panelVisible{
+				candidate.enabled,
+				menuFrame.visible&&menuFrame.opacity>0.0001,
+				themeFrame.visible&&themeFrame.opacity>0.0001,
+				toolsFrame.visible&&toolsFrame.opacity>0.0001,
+				classroomFrame.visible&&classroomFrame.opacity>0.0001,
+				exportFrame.visible&&exportFrame.opacity>0.0001};
+			const bool open=!backgroundOnly&&content.whiteboard&&content.surface==0;
 			panels[0].SetExternalState(static_cast<double>(opacity.tar)>0.0001,1,opacity.val);
-			panels[1].SetExternalState(!backgroundOnly&&content.whiteboard&&content.surface==0&&content.menu!=0,menuMotion.Geometry(),menuFrame.opacity);
-			panels[2].SetExternalState(!backgroundOnly&&content.whiteboard&&content.surface==0&&content.menu==2,themeMotion.Geometry(),themeFrame.opacity);
+			panels[1].SetExternalState(open&&content.menu!=0,menuMotion.Geometry(),menuFrame.opacity);
+			panels[2].SetExternalState(open&&content.menu==2,themeMotion.Geometry(),themeFrame.opacity);
+			panels[3].SetExternalState(open&&content.menu==3,toolsMotion.Geometry(),toolsFrame.opacity);
+			panels[4].SetExternalState(open&&content.menu==4,classroomMotion.Geometry(),classroomFrame.opacity);
+			panels[5].SetExternalState(open&&content.menu==5,exportMotion.Geometry(),exportFrame.opacity);
 			for(std::size_t i=0;i<panels.size();++i){
 				const auto& r=panelRects[i];const double radius=panelRadii[i];
 				RECT visual=Pixels(r,scale);InflateRect(&visual,Outset(),Outset());
 				panels[i].SetCandidate(visual,{{r.left,r.top,r.right,r.bottom},radius,radius,PanelHitGeometry::Rounded},panelVisible[i]);
 				candidate.panels[i]=panels[i].Candidate();
 			}
-			if(!backgroundOnly)for(BarSurfaceButtonId id=1;id<=17;++id){
+			if(!backgroundOnly)for(BarSurfaceButtonId id=1;id<=TotalPageSurfaceButtons;++id){
 				auto& button=Button(id);auto hit=ResolveButtonHitSnapshot(button,Inherit(button.button));
-				const auto pose=id>=9?themePose:id>=6?menuPose:EraserSurfacePose{};
+				const int panelIdx=PanelOfButton(id);
+				const auto pose=PoseOf(panelIdx);
 				auto r=pose.Apply({hit.boundsDip.left,hit.boundsDip.top,hit.boundsDip.right,hit.boundsDip.bottom});
 				hit.boundsDip=D2D1::RectF(static_cast<FLOAT>(r.left),static_cast<FLOAT>(r.top),static_cast<FLOAT>(r.right),static_cast<FLOAT>(r.bottom));
 				hit.radiusX*=pose.scale;hit.radiusY*=pose.scale;
 				hit.visible=id<=4 || (id==5&&((content.whiteboard&&content.surface==0)||button.icon.pct.val>0.0001||button.name.pct.val>0.0001))
-					|| (id>=6&&id<=8&&panelVisible[1]) || (id>=9&&panelVisible[2]);
+					|| (panelIdx>=1&&panelVisible[panelIdx]);
 				hit.enabled=hit.visible&&!content.switching&&PropertyButtonEnabled(id);
 				if(id>=2&&id<=4)hit.enabled=hit.enabled&&content.enabled[id-2]&&content.interactive[id-2];
-				// 重试按钮在“重试”文字出现之前保持不可点，避免点到仍显示页码的按钮。
 				if(id==3&&content.loadState==BarPageLoadState::RetryableFailed&&!indicator.reached)hit.enabled=false;
 				if(id==1)hit.enabled=!content.whiteboard;
 				if(id==5)hit.enabled=hit.enabled&&content.whiteboard&&content.surface==0;
@@ -770,7 +986,7 @@ namespace Inkeys::UI::Bar
 			if(!subscribed)return;
 			// 受光范围：候选与已呈现的可见面板（外扩边框/点光/抗锯齿余量），表面局部像素。
 			// 面板移动或开合由登记表补画，这里只覆盖光源变化落在面板上的部分（含面板内按钮的点光描边）。
-			std::array<RECT,6> lit{};std::size_t count=0;
+			std::array<RECT,12> lit{};std::size_t count=0;
 			for(const auto& panel:panels)for(const auto* frame:{&panel.Candidate(),&panel.Presented()})if(frame->visible){
 				const auto& r=frame->interaction.bounds;
 				RECT outer=Pixels({r.left,r.top,r.right,r.bottom},scale);
@@ -850,14 +1066,15 @@ namespace Inkeys::UI::Bar
 				// 普通表面跟随主栏样式，预览内部颜色仍由页面主题独立控制。
 				const auto text=GetThemeColor(ThemeColorEnum::TextPrimary),border=GetThemeColor(ThemeColorEnum::SurfaceFrame);
 				const double frameOpacity=GetThemeSurfaceFrameOpacity(BarMainBarFrameOpacity);
-				for(auto* shape:{&root,&menu,&theme})if(shape!=&root||!backgroundOnly||background.useThemeColors){
+				for(auto* shape:{&root,&menu,&theme,&tools,&classroom,&exportPanel})if(shape!=&root||!backgroundOnly||background.useThemeColors){
 					shape->fill->SetTar(surface);shape->frame->SetTar(border);
 					if(shape!=&root||!backgroundOnly)shape->framePct->SetTar(frameOpacity);
 				}
-				// 分页常驻底板与主栏同样随主题调整透明度；仅背景模式沿用调用方给定值。
 				if(!backgroundOnly)root.pct.SetTar(GetThemeResidentSurfaceOpacity(BarMainBarFillOpacity));
 				divider.fill->SetTar(border);dragHandle.fill->SetTar(border);
-				pageTotal.color.SetTar(text);unsaved.color.SetTar(text);for(auto& word:headings)word.color.SetTar(text);
+				pageTotal.color.SetTar(text);unsaved.color.SetTar(text);
+				for(auto& word:headings)word.color.SetTar(text);
+				for(auto& word:subHeadings)word.color.SetTar(text);
 				const bool lightPreview=GetThemeLightWeight()>0.5;
 				for(auto& shape:previewBackgrounds){
 					shape.frame->SetTar(lightPreview?GetThemeColor(ThemeColorEnum::SwatchFrame):RGB(144,144,144));
@@ -866,11 +1083,10 @@ namespace Inkeys::UI::Bar
 				appliedSurfaceColor=surface;
 			}
 			{
-				// 分页不经主栏材质动画，直接取主题端点，使边缘光强度与中性光色和主栏一致。
 				const double lightMaterial=GetThemeLightWeight();
-				for(auto* shape:{&root,&menu,&theme,&divider,&dragHandle})shape->lightMaterial=lightMaterial;
+				for(auto* shape:{&root,&menu,&theme,&tools,&classroom,&exportPanel,&divider,&dragHandle})shape->lightMaterial=lightMaterial;
 				for(auto& shape:previewBackgrounds)shape.lightMaterial=lightMaterial;
-				for(BarSurfaceButtonId id=1;id<=17;++id)Button(id).button.lightMaterial=lightMaterial;
+				for(BarSurfaceButtonId id=1;id<=TotalPageSurfaceButtons;++id)Button(id).button.lightMaterial=lightMaterial;
 			}
 			{
 				// 用户常驻透明度变化：分页底板跟随主栏绝对值，图标/文字倍率在绘制时读取，均需整幅重画。
@@ -892,37 +1108,40 @@ namespace Inkeys::UI::Bar
 			const auto join=[&](const auto& result){active|=result.active;changed|=result.changed;};
 			join(AdvanceShapeVisual(root,common));
 			if(!backgroundOnly){
-				for(auto* shape:{&menu,&theme,&divider,&dragHandle})join(AdvanceShapeVisual(*shape,common));
+				for(auto* shape:{&menu,&theme,&tools,&classroom,&exportPanel,&divider,&dragHandle})join(AdvanceShapeVisual(*shape,common));
 				for(auto& word:headings)join(AdvanceWordVisual(word,common));
+				for(auto& word:subHeadings)join(AdvanceWordVisual(word,common));
 				join(AdvanceWordVisual(unsaved,common));
 				panelsChanged=menuMotion.Advance(frame);panelsChanged|=themeMotion.Advance(frame);
-				active|=menuMotion.Active()||themeMotion.Active();
+				panelsChanged|=toolsMotion.Advance(frame);panelsChanged|=classroomMotion.Advance(frame);panelsChanged|=exportMotion.Advance(frame);
+				active|=menuMotion.Active()||themeMotion.Active()||toolsMotion.Active()||classroomMotion.Active()||exportMotion.Active();
 				UpdateFeedback();
-				for(BarSurfaceButtonId id=1;id<=17;++id){
-					auto& button=Button(id);const bool visible=(id<=5&&button.IsVisible())
-						|| (id>=6&&id<=8&&menuMotion.Visible()) || (id>=9&&themeMotion.Visible());
+				for(BarSurfaceButtonId id=1;id<=TotalPageSurfaceButtons;++id){
+					auto& button=Button(id);
+					const int panelIdx=PanelOfButton(id);
+					const bool visible=panelIdx==0?button.IsVisible():MotionOf(panelIdx).Visible();
 					bool enabled=!LoadingDimmed(id)&&PropertyButtonEnabled(id);if(id>=2&&id<=4)enabled&=content.enabled[id-2];
-					// 与主栏一致：图标用 IconPrimary、文字用 TextPrimary；只有压在白板底色上的样式预览按背景亮度覆盖。
+					const int previewSlot=PreviewIndexOfButton(id);
 					std::optional<COLORREF> text;
-					if(id>=15){const auto rgb=content.backgroundRgb;const unsigned lum=((rgb>>16)&255)*299+((rgb>>8)&255)*587+(rgb&255)*114;
+					if(previewSlot>=6){const auto rgb=content.backgroundRgb;const unsigned lum=((rgb>>16)&255)*299+((rgb>>8)&255)*587+(rgb&255)*114;
 						text=GetThemeColor(lum>128000?ThemeModeEnum::Light:ThemeModeEnum::Dark,ThemeColorEnum::TextPrimary);}
-					const bool selected=id>=9&&(id<15?ThemeColors[id-9]==content.backgroundRgb:static_cast<int>(id-15)==content.pattern);
-					Inkeys::UI::UI3::RetargetButtonInteractionVisual(GetThemeLightWeight() == 0.0, button,visible,enabled,false,ButtonHoverTransitionDuration,text,
-						id>=9?selected:(id!=1&&id!=3),
+					const bool isSelected=(previewSlot>=0)?(previewSlot<6?ThemeColors[previewSlot]==content.backgroundRgb:(previewSlot-6)==content.pattern)
+						:((id==8&&content.menu==2)||(id==18&&content.menu==3)||(id==19&&content.menu==4)||(id==21&&content.menu==5));
+					const bool iconVisible=previewSlot>=0?isSelected:(id!=1&&id!=3);
+					Inkeys::UI::UI3::RetargetButtonInteractionVisual(GetThemeLightWeight() == 0.0, button,visible,enabled,isSelected,ButtonHoverTransitionDuration,text,
+						iconVisible,
 						GetThemeColor(ThemeColorEnum::PressedFill),GetThemeColor(ThemeColorEnum::TextPrimary));
-					if(id>=9)button.icon.color1.reset();
+					if(previewSlot>=0)button.icon.color1.reset();
 					ButtonAnimationContext animation{contentDt,speed,animationEnabled};
 					animation.visible=visible;animation.hoverAllowed=enabled&&id!=1;
-					// 通用禁用变浅只覆盖图标与主文字；总页码槽由 Scene 独立持有，需同口径补上。
 					if(id==3)pageTotal.pct.SetTar(visible?(enabled?1.0:GetThemeDisabledContentOpacity()):0.0,ButtonHoverTransitionDuration);
 					const auto result=AdvanceButtonVisual(button,animation,id==3?&pageTotal:nullptr);
 					active|=result.active;
 				}
 			}
-			const auto oldMenu=menuPose,oldTheme=themePose;
+			const auto oldMenu=menuPose,oldTheme=themePose,oldTools=toolsPose,oldClass=classroomPose,oldExport=exportPose;
 			RefreshGeometry();
-			// 背景模式由调用方回调绘制、没有内容版本，视觉变化仍整幅；分页模式由登记表按条目得出。
-			if(backgroundOnly&&(changed || panelsChanged || oldMenu!=menuPose || oldTheme!=themePose))FullDamage();
+			if(backgroundOnly&&(changed || panelsChanged || oldMenu!=menuPose || oldTheme!=themePose || oldTools!=toolsPose || oldClass!=classroomPose || oldExport!=exportPose))FullDamage();
 			if(prepareVisuals)PrepareVisuals();
 			RefreshLighting();
 			if(settleAnimations)active=false; // 关键帧落定也会报告变化，恢复批次已包含终值。
@@ -953,9 +1172,10 @@ namespace Inkeys::UI::Bar
 		{
 			auto& button=Button(id);ButtonDrawOptions options;
 			if(id==3)options.secondary=&pageTotal;
-			if(id>=6&&id<=8)options.primaryAlignment=DWRITE_TEXT_ALIGNMENT_LEADING;
-			if(id>=9){
-				const std::size_t i=id-9;
+			if(PanelOfButton(id)==1||id==31||PanelOfButton(id)==5)options.primaryAlignment=DWRITE_TEXT_ALIGNMENT_LEADING;
+			const int previewSlot=PreviewIndexOfButton(id);
+			if(previewSlot>=0){
+				const std::size_t i=static_cast<std::size_t>(previewSlot);
 				options.underlay=[&,i](auto& target,auto* context,auto& item,const auto& inherit){
 					auto& shape=previewBackgrounds[i];
 					return target.Shape(context,shape,inherit.button);
@@ -981,25 +1201,36 @@ namespace Inkeys::UI::Bar
             };
 			DrawButtonVisual(renderer,dc,button,Inherit(button.button),options);
 		}
-		void DrawGroup(ID2D1DeviceContext* dc,bool child,const DrawingStyle& style)
+		void DrawGroup(ID2D1DeviceContext* dc,int panelId,const DrawingStyle& style)
 		{
-			const auto pose=child?themePose:menuPose;
-			const double alpha=panels[child?2:1].Opacity();
+			const auto pose=PoseOf(panelId);
+			const double alpha=panels[panelId].Opacity();
 			if(alpha<=0.0001)return;
-			PanelPoseScope poseScope(renderer,dc,DrawingPose(style,pose,child?themeFrame.expandedPose:menuFrame.expandedPose));
-			const auto bounds=child?ThemeBounds:MenuBounds;
+			const auto& frame=FrameOf(panelId);
+			PanelPoseScope poseScope(renderer,dc,DrawingPose(style,pose,frame.expandedPose));
+			const auto& bounds=BoundsOfPanel(panelId);
 			const auto pixels=Pixels(bounds,scale*pose.scale);
 			const bool layer=alpha<0.9999;
 			if(layer)renderer.PushPanelOpacity(dc,D2D1::RectF(static_cast<FLOAT>(pixels.left),static_cast<FLOAT>(pixels.top),
 				static_cast<FLOAT>(pixels.right),static_cast<FLOAT>(pixels.bottom)),alpha);
-			auto& surface=child?theme:menu;panels[child?2:1].DrawFrame(renderer,dc,Inherit(surface));
-			if(child){
+			panels[panelId].DrawFrame(renderer,dc,Inherit(SurfaceOfPanel(panelId)));
+			if(panelId==1){
+				for(const auto id:MoreButtonIds)DrawButton(dc,id,style);
+			}else if(panelId==2){
 				DrawShape(dc,divider);
 				for(std::size_t i=0;i<headings.size();++i)
 					renderer.Word(dc,headings[i],{ThemeBounds.left+5,ThemeBounds.top+(i?191.0:5.0)},DWRITE_FONT_WEIGHT_BOLD,DWRITE_TEXT_ALIGNMENT_LEADING);
 				for(BarSurfaceButtonId id=9;id<=17;++id)DrawButton(dc,id,style);
-			}else{
-				for(BarSurfaceButtonId id=6;id<=8;++id)DrawButton(dc,id,style);
+				for(BarSurfaceButtonId id=22;id<=31;++id)DrawButton(dc,id,style);
+			}else if(panelId==3){
+				renderer.Word(dc,subHeadings[0],{ToolsBounds.left+5,ToolsBounds.top+5},DWRITE_FONT_WEIGHT_BOLD,DWRITE_TEXT_ALIGNMENT_LEADING);
+				for(BarSurfaceButtonId id=32;id<=45;++id)DrawButton(dc,id,style);
+			}else if(panelId==4){
+				renderer.Word(dc,subHeadings[1],{ClassroomBounds.left+5,ClassroomBounds.top+5},DWRITE_FONT_WEIGHT_BOLD,DWRITE_TEXT_ALIGNMENT_LEADING);
+				for(BarSurfaceButtonId id=46;id<=54;++id)DrawButton(dc,id,style);
+			}else if(panelId==5){
+				renderer.Word(dc,subHeadings[2],{ExportBounds.left+5,ExportBounds.top+5},DWRITE_FONT_WEIGHT_BOLD,DWRITE_TEXT_ALIGNMENT_LEADING);
+				for(BarSurfaceButtonId id=55;id<=60;++id)DrawButton(dc,id,style);
 			}
 			if(layer)dc->PopLayer();
 		}
@@ -1113,14 +1344,14 @@ namespace Inkeys::UI::Bar
 	{
 		// 先清场景自有设备资源，宿主随后才 Ensure 帧目标（与原 EnsureDeviceResources 同序）。
 		const unsigned long long current=impl_->boundTarget?impl_->boundTarget->DeviceGeneration():0;
-		if(current!=generation){impl_->ResetRingResources();for(BarSurfaceButtonId id=1;id<=17;++id)impl_->Button(id).icon.ResetCache();}
+		if(current!=generation){impl_->ResetRingResources();for(BarSurfaceButtonId id=1;id<=TotalPageSurfaceButtons;++id)impl_->Button(id).icon.ResetCache();}
 	}
 	void BarPageSurface::ReleaseDeviceResources() noexcept
 	{
 		impl_->ResetRingResources();
 		// 帧目标由宿主持有，但其丢弃必须夹在环资源与图标缓存清理之间，保持原有先后。
 		if(impl_->boundTarget)impl_->boundTarget->Discard();
-		for(BarSurfaceButtonId id=1;id<=17;++id){impl_->Button(id).icon.ResetCache();impl_->Button(id).pngIcon.ResetCache();}
+		for(BarSurfaceButtonId id=1;id<=TotalPageSurfaceButtons;++id){impl_->Button(id).icon.ResetCache();impl_->Button(id).pngIcon.ResetCache();}
 		impl_->FullDamage();
 	}
 	void BarPageSurface::Invalidate() noexcept{impl_->FullDamage();impl_->Wake();}
@@ -1191,12 +1422,29 @@ namespace Inkeys::UI::Bar
 		}
 		if (!s.content.surface && s.content.unsaved) label(s.unsaved, 5, -32, {});
 		if (s.menuFrame.visible)
-			for (unsigned id = 6; id <= 8; ++id) button(id, s.menuPose);
+			for (const auto id : MoreButtonIds) button(id, s.menuPose);
 		if (s.themeFrame.visible)
 		{
-			for (unsigned id = 15; id <= 17; ++id) button(id, s.themePose);
+			for (const auto id : PatternButtonIds) button(id, s.themePose);
+			button(30, s.themePose);
+			button(31, s.themePose);
 			for (size_t i = 0; i < s.headings.size(); ++i)
 				label(s.headings[i], s.ThemeBounds.left + 5, s.ThemeBounds.top + (i ? 191.0 : 5.0), s.themePose);
+		}
+		if (s.toolsFrame.visible)
+		{
+			label(s.subHeadings[0], s.ToolsBounds.left + 5, s.ToolsBounds.top + 5, s.toolsPose);
+			for (unsigned id = 32; id <= 45; ++id) button(id, s.toolsPose);
+		}
+		if (s.classroomFrame.visible)
+		{
+			label(s.subHeadings[1], s.ClassroomBounds.left + 5, s.ClassroomBounds.top + 5, s.classroomPose);
+			for (unsigned id = 46; id <= 54; ++id) button(id, s.classroomPose);
+		}
+		if (s.exportFrame.visible)
+		{
+			label(s.subHeadings[2], s.ExportBounds.left + 5, s.ExportBounds.top + 5, s.exportPose);
+			for (unsigned id = 55; id <= 60; ++id) button(id, s.exportPose);
 		}
 	}
 
@@ -1249,7 +1497,7 @@ namespace Inkeys::UI::Bar
 		auto button = frame.buttons[id-1];
 		if (!button.visible) return false;
 		const double x = logical.x/frame.scale, y = logical.y/frame.scale;
-		const int panel = id<=5 ? 0 : id<=8 ? 1 : 2;
+		const int panel = PanelOfButton(id);
 		if (impl_->FrontPanel(frame,x,y) != panel) return false;
 		button.enabled = true;
 		return HitTestButton(button,x,y);
@@ -1385,7 +1633,10 @@ namespace Inkeys::UI::Bar
     {return impl_->indicatorAllowed&&!impl_->ringFailed&&impl_->indicator.NeedsFrames(!settleAnimations && UiAnimationEnabled);}
     std::chrono::steady_clock::time_point BarPageSurface::LoadingIndicatorDeadline() const noexcept
     {return impl_->indicatorAllowed?impl_->indicator.WakeDeadline():std::chrono::steady_clock::time_point::max();}
-	bool BarPageSurface::PopupAnimationActive() const noexcept{return impl_->menuMotion.Active()||impl_->themeMotion.Active();}
+	bool BarPageSurface::PopupAnimationActive() const noexcept
+	{
+		return impl_->menuMotion.Active()||impl_->themeMotion.Active()||impl_->toolsMotion.Active()||impl_->classroomMotion.Active()||impl_->exportMotion.Active();
+	}
 	BarSurfaceRenderResult BarPageSurface::Render(ID2D1DeviceContext* dc,std::chrono::steady_clock::time_point now,bool settleAnimations)
 	{
 		if(!dc)return {};auto& p=*impl_;p.Advance(now,false,settleAnimations);
@@ -1408,8 +1659,11 @@ namespace Inkeys::UI::Bar
 		// 后层先画：主题位于菜单下，菜单位于分页栏下；沿用共享面板的当前姿态。
 		if(!p.backgroundOnly){
 			for(const auto& entry:p.panelStack.DrawOrder()){
-				if(entry.id==2&&p.themeFrame.visible)p.DrawGroup(dc,true,style);
-				if(entry.id==1&&p.menuFrame.visible)p.DrawGroup(dc,false,style);
+				if(entry.id==5&&p.exportFrame.visible)p.DrawGroup(dc,5,style);
+				if(entry.id==4&&p.classroomFrame.visible)p.DrawGroup(dc,4,style);
+				if(entry.id==3&&p.toolsFrame.visible)p.DrawGroup(dc,3,style);
+				if(entry.id==2&&p.themeFrame.visible)p.DrawGroup(dc,2,style);
+				if(entry.id==1&&p.menuFrame.visible)p.DrawGroup(dc,1,style);
 			}
 		}
 		p.renderer.SetResidentIdleFade(p.backgroundOnly?0.0:static_cast<double>(p.idleFade.val));

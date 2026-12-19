@@ -24,7 +24,7 @@ namespace Inkeys::UI::Setting::Design
 		None = 0,
 		Basic, StatusIndicator, DesktopShortcuts,				// 通用
 		AppearanceStyle, AppearanceTheme, AppearanceAnimation,	// 外观
-		DrawEffects, DrawInteraction, DrawSave,					// 绘制
+		DrawEffects, DrawInteraction, DrawSave, DrawWhiteboard,	// 绘制
 		WindowBehavior, WindowDesktopScene, WindowPresentationScene, WindowDisplay,	// 窗口与显示器
 		LogsLog, LogsConfiguration,								// 日志与配置
 	};
@@ -59,6 +59,7 @@ namespace Inkeys::UI::Setting::Design
 		NavigationChild{ Section::DrawEffects, I18nKey.SettingsUI.Design.DrawEffects, "\uf2f5" },
 		NavigationChild{ Section::DrawInteraction, I18nKey.SettingsUI.Design.DrawInteraction, "\uec8d" },
 		NavigationChild{ Section::DrawSave, I18nKey.SettingsUI.Design.DrawSave, "\uf67f" },
+		NavigationChild{ Section::DrawWhiteboard, I18nKey.SettingsUI.Design.DrawWhiteboard, "\uf8bc" },
 	};
 	inline constexpr std::array WindowChildren{
 		NavigationChild{ Section::WindowBehavior, I18nKey.SettingsUI.Design.WindowBehavior, "\uee7d" },

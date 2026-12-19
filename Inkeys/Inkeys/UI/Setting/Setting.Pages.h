@@ -384,6 +384,39 @@ namespace Inkeys::UI::Setting::Design
 	// 绘制·保存页的“缓存”节；返回本帧是否有提交的修改。
 	bool RenderCanvasCache(CanvasCacheDraft& draft);
 
+	// 绘制·白板页草稿与事件；与 config.Drawing.Whiteboard 字段一一对应。
+	struct WhiteboardSettingsDraft
+	{
+		std::uint32_t backgroundRgb = 0x123B32;
+		int pattern = 0; // 0..10
+		bool smartPenEnabled = false;
+		bool snapEnabled = true;
+		bool snapToGrid = false;
+		int defaultExportFormat = 0; // 0=PDF, 1=PNG, 2=JPG, 3=BMP
+		int defaultExportScale = 2;  // 1..3
+		bool autoSaveProject = false;
+		std::string rollCallRoster;  // UTF-8，逗号或换行分隔
+	};
+	struct WhiteboardSettingsEvents
+	{
+		bool backgroundRgbChanged = false;
+		bool patternChanged = false;
+		bool smartPenChanged = false;
+		bool snapChanged = false;
+		bool snapToGridChanged = false;
+		bool exportFormatChanged = false;
+		bool exportScaleChanged = false;
+		bool autoSaveChanged = false;
+		bool rollCallRosterCommitted = false;
+		[[nodiscard]] bool Changed() const noexcept
+		{
+			return backgroundRgbChanged || patternChanged || smartPenChanged || snapChanged ||
+				snapToGridChanged || exportFormatChanged || exportScaleChanged || autoSaveChanged ||
+				rollCallRosterCommitted;
+		}
+	};
+	WhiteboardSettingsEvents RenderWhiteboardSettings(WhiteboardSettingsDraft& draft);
+
 	struct LogLimitDraft
 	{
 		int value = 0;

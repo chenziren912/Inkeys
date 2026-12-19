@@ -689,6 +689,14 @@ GROUP(UI, \
 		) \
 		GROUP(Whiteboard, \
 			X(ConfigUploadMode::NoUpload, "NaN", IdtAtomic<WhiteboardThemePreference>, DefaultTheme, WhiteboardThemePreference{}) \
+			X(ConfigUploadMode::NoUpload, "NaN", IdtAtomic<bool>, SmartPenEnabled, false) \
+			X(ConfigUploadMode::NoUpload, "NaN", IdtAtomic<bool>, SnapEnabled, true) \
+			X(ConfigUploadMode::NoUpload, "NaN", IdtAtomic<bool>, SnapToGrid, false) \
+			/* DefaultExportFormat: 0=PDF, 1=PNG, 2=JPG, 3=BMP; DefaultExportScale: 1..3. */ \
+			X(ConfigUploadMode::NoUpload, "NaN", IdtAtomic<int>, DefaultExportFormat, 0) \
+			X(ConfigUploadMode::NoUpload, "NaN", IdtAtomic<int>, DefaultExportScale, 2) \
+			X(ConfigUploadMode::NoUpload, "NaN", IdtAtomic<bool>, AutoSaveProject, false) \
+			X(ConfigUploadMode::NoUpload, "NaN", std::wstring, RollCallRoster, L"") \
 			GROUP(PanInertia, \
 				X(ConfigUploadMode::NoUpload, "NaN", IdtAtomic<bool>, Enabled, true) \
 				X(ConfigUploadMode::NoUpload, "NaN", IdtAtomic<bool>, Mouse, false) \
@@ -935,6 +943,8 @@ namespace Inkeys
 		bool ReadMini(std::initializer_list<std::string_view> paths, bool readOnly = false);
 		bool Write();
 		bool SetWhiteboardThemeDefault(std::uint32_t backgroundRgb, std::uint32_t pattern) noexcept;
+		std::wstring GetWhiteboardRollCallRoster() const;
+		void SetWhiteboardRollCallRoster(std::wstring roster);
 		std::pair<int, std::wstring> GetShortcutNamePreference() const;
 		bool SetShortcutNamePreference(int preset, std::wstring customName);
 		std::pair<int, std::wstring> GetWhiteboardShortcutNamePreference() const;

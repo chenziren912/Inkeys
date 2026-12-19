@@ -3,6 +3,7 @@
 #endif
 
 #include "Draw3.WhiteboardControlsHost.h"
+#include "WhiteboardPro/WhiteboardPro.NativeSurface.h"
 #include "Draw3.DiagnosticOutput.h"
 #include "Draw3.HapticDiagnostics.h"
 #include "Draw3.HapticRequest.h"
@@ -21,6 +22,7 @@ import Inkeys.Drawing.Draw3.environments;
 import Inkeys.Drawing.Draw3.contact_input;
 import Inkeys.Drawing.Draw3.diagnostics;
 import Inkeys.Other.Config;
+import Inkeys.Conv.Text;
 import Inkeys.Display;
 import Inkeys.UI.Bar;
 import Inkeys.UI.Bar.Haptics;
@@ -59,6 +61,111 @@ namespace Inkeys::Drawing::Draw3
 		std::shared_ptr<Bar::BarInputRegistration> input;
 		Page::WhiteboardPages pages;
 		Page::WhiteboardCallbacks callbacks;
+		Inkeys::WhiteboardPro::NativeSurface nativeSurface;
+		HWND ownerHwnd = nullptr;
+		std::uint64_t acceptedProLayer = 0;
+		bool proDirty = false;
+		double lastProTickMs = 0.0;
+		SIZE lastProClient{};
+		std::optional<RoutedContactId> activeProContact;
+		struct ProInputProvider final : IInputHitProvider
+		{
+			State& s;
+			explicit ProInputProvider(State& state) : s(state) {}
+			std::optional<std::uint64_t> HitTest(PointF p, InputDeviceType, std::uint64_t revision) const override
+			{
+				if (s.frozen || s.suspended || !s.target || revision != s.acceptedProLayer) return {};
+				if (!s.nativeSurface.HasActiveOverlayOrTool()) return {};
+				const POINT pt = State::Pixel(p);
+				if (s.InstanceHit(pt) != 0) return {};
+				return s.nativeSurface.HitTest(pt) ? std::optional<std::uint64_t>{1} : std::nullopt;
+			}
+			bool RejectWithdrawn(PointF) const override { return false; }
+			std::uint64_t HitStateKey() const override
+			{
+				return (s.acceptedProLayer * 1099511628211ull) ^ (s.nativeSurface.HasActiveOverlayOrTool() ? 0x51u : 0x0u);
+			}
+			std::function<bool(POINT)> NavigationHitTest(std::uint64_t) const override { return {}; }
+			bool TryReserve(const RoutedContactEvent& event) override
+			{
+				if (s.activeProContact) return false;
+				const POINT pt = State::Pixel(event.client);
+				const bool rightBtn = event.source == InputDeviceType::MouseRight;
+				const bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+				const bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+				const bool alt = (GetKeyState(VK_MENU) & 0x8000) != 0;
+				const bool consumed = s.nativeSurface.OnPointerDown(pt, rightBtn, false, shift, ctrl, alt,
+					GetQpcTimeMilliseconds() * 0.001);
+				if (!consumed) return false;
+				s.activeProContact = event.id;
+				s.proDirty = true;
+				if (s.wake) s.wake();
+				return true;
+			}
+			void Deliver(const RoutedContactEvent& event) override
+			{
+				if (!s.activeProContact) return;
+				const auto& a = *s.activeProContact;
+				if (a.contextId != event.id.contextId || a.contactId != event.id.contactId || a.generation != event.id.generation)
+					return;
+				const POINT pt = State::Pixel(event.client);
+				const bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+				const bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+				const bool alt = (GetKeyState(VK_MENU) & 0x8000) != 0;
+				const double tSec = GetQpcTimeMilliseconds() * 0.001;
+				if (event.phase == ContactPhase::Move)
+					(void)s.nativeSurface.OnPointerMove(pt, shift, ctrl, alt, tSec);
+				else if (event.phase == ContactPhase::Up)
+				{
+					(void)s.nativeSurface.OnPointerUp(pt, shift, ctrl, alt, tSec);
+					s.activeProContact.reset();
+				}
+				s.proDirty = true;
+				if (s.wake) s.wake();
+			}
+			void Cancel(const RoutedContactId& id) override { CancelPro(id); }
+			void CancelWindowCleanup(const RoutedContactId& id) override { CancelPro(id); }
+			void CancelPro(const RoutedContactId& id)
+			{
+				if (!s.activeProContact) return;
+				const auto& a = *s.activeProContact;
+				if (a.contextId != id.contextId || a.contactId != id.contactId || a.generation != id.generation) return;
+				s.nativeSurface.OnCancel();
+				s.activeProContact.reset();
+				s.proDirty = true;
+				if (s.wake) s.wake();
+			}
+			bool AwaitCancellations(std::chrono::milliseconds) override { return true; }
+			void ReclaimCancelled() override { s.activeProContact.reset(); }
+			void Hover(std::optional<PointF>, std::uint64_t) override {}
+		};
+		ProInputProvider proInput{ *this };
+		Inkeys::WhiteboardPro::WbUi3ThemeSnapshot BuildProThemeSnapshot() const noexcept
+		{
+			const bool dark = frame.style.darkStyle.load();
+			const int rawBg = frame.style.backgroundOpacity.load();
+			const float bgAlpha = rawBg > 0
+				? static_cast<float>((std::clamp)(rawBg, 10, 100)) / 100.0f
+				: (dark ? 0.80f : 0.92f);
+			const float fgAlpha = static_cast<float>((std::clamp)(frame.style.contentOpacity.load(), 10, 100)) / 100.0f;
+			return { dark ? 0.0f : 1.0f, bgAlpha, fgAlpha,
+				static_cast<float>(dpi > 0.0 ? dpi : 1.0),
+				static_cast<float>(zoom > 0.0 ? zoom : 1.0),
+				frame.lighting.edgeLightingEnabled };
+		}
+		Inkeys::WhiteboardPro::WbProConfigSnapshot BuildProConfigSnapshot() const
+		{
+			const auto& wb = Inkeys::config.Drawing.Whiteboard;
+			return {
+				wb.SmartPenEnabled.load(),
+				wb.SnapEnabled.load(),
+				wb.SnapToGrid.load(),
+				wb.DefaultExportFormat.load(),
+				wb.DefaultExportScale.load(),
+				wb.AutoSaveProject.load(),
+				utf16ToUtf8(Inkeys::config.GetWhiteboardRollCallRoster())
+			};
+		}
 		std::function<bool(const Haptics::Click&)> publishClick;
 		// 白板翻页激活反馈接收者（绘制线程）：只对本接触的笔凭据激活后发布；鼠标/手指无凭据，业务结果不影响。
 		struct PageFeedback
@@ -304,6 +411,14 @@ namespace Inkeys::Drawing::Draw3
 		s.pages.SetWake(s.wake);
 		s.callbacks.previousPage = RequestWhiteboardPreviousPage;
 		s.callbacks.nextPage = RequestWhiteboardNextPage;
+		s.callbacks.onProAction = [this](std::uint32_t action)
+		{
+			if (state_->nativeSurface.DispatchAction(action))
+			{
+				state_->proDirty = true;
+				if (state_->wake) state_->wake();
+			}
+		};
 		s.owner->SyncHostedStyle();
 		s.owner->ConfigureLocalizedTypography();
 		Bar::InitializeUI(*s.owner);
@@ -365,6 +480,7 @@ namespace Inkeys::Drawing::Draw3
 		auto& s = *state_;
 		s.target = static_cast<PresentationTarget*>(presentationTarget);
 		s.target->inputRouter.Register(Layers::LayerKind::Controls,s);
+		s.target->inputRouter.Register(Layers::LayerKind::WhiteboardPro,s.proInput);
 		if (s.hitSnapshotLog.Failed() && s.Visible()) s.ObserveRouteFault(s.hitSnapshotLog, false, "hit-snapshot-missing");
 	}
 	bool WhiteboardControlsHost::UnregisterInput(void* presentationTarget, void* contactCoordinator)
@@ -372,8 +488,11 @@ namespace Inkeys::Drawing::Draw3
 		auto& s = *state_;
 		s.target = nullptr;
 		s.suspended = true;
-		return static_cast<PresentationTarget*>(presentationTarget)->inputRouter.Unregister(s,
-			*static_cast<ContactInputCoordinator*>(contactCoordinator), s.owner->LogPrefix().data());
+		auto* target = static_cast<PresentationTarget*>(presentationTarget);
+		auto& coordinator = *static_cast<ContactInputCoordinator*>(contactCoordinator);
+		const bool proOk = target->inputRouter.Unregister(s.proInput, coordinator, "whiteboard-pro");
+		const bool ctrlOk = target->inputRouter.Unregister(s, coordinator, s.owner->LogPrefix().data());
+		return proOk && ctrlOk;
 	}
 
 	void WhiteboardControlsHost::ObserveRouteAvailability()
@@ -422,6 +541,8 @@ namespace Inkeys::Drawing::Draw3
 		{
 			Discard();
 			s.pages.DismissMenu();
+			s.nativeSurface.CloseInlineEditor(false);
+			s.activeProContact.reset();
 			s.frozen = true;
 			s.ResetDeadlines();
 			s.settleAnimations = true;
@@ -461,6 +582,8 @@ namespace Inkeys::Drawing::Draw3
 		state_->ResetDeadlines();
 		state_->owner->DiscardHostedDevice();
 		state_->pages.ReleaseDeviceResources();
+		state_->nativeSurface.ReleaseDeviceResources();
+		state_->proDirty = true;
 	}
 
 	void WhiteboardControlsHost::Withdraw()
@@ -901,5 +1024,106 @@ namespace Inkeys::Drawing::Draw3
 		if (state_->frozen) return;
 		state_->pages.Invoke(side,button,state_->callbacks);
 		state_->wake();
+	}
+
+	void WhiteboardControlsHost::SetOwnerWindow(HWND hwnd) noexcept
+	{
+		state_->ownerHwnd = hwnd;
+		state_->nativeSurface.SetOwnerWindow(hwnd);
+	}
+
+	void WhiteboardControlsHost::PrepareWhiteboardPro(Layers::PresentationLayer& layer, SIZE client,
+		double panX, double panY, double nowMs)
+	{
+		auto& s = *state_;
+		const auto theme = s.BuildProThemeSnapshot();
+		const auto cfg = s.BuildProConfigSnapshot();
+		const int zeroBasedPage = s.current > 0 ? s.current - 1 : 0;
+		s.nativeSurface.SyncFromDraw3(zeroBasedPage, s.total > 0 ? s.total : 1,
+			s.rgb, s.pattern, panX, panY, client, theme, cfg);
+		const bool continuous = s.nativeSurface.NeedsContinuousFrames();
+		if (continuous)
+		{
+			const double dtSec = s.lastProTickMs > 0.0
+				? (std::clamp)((nowMs - s.lastProTickMs) * 0.001, 0.0, 0.25)
+				: 0.0;
+			s.nativeSurface.Tick(dtSec);
+			s.lastProTickMs = nowMs;
+		}
+		else s.lastProTickMs = 0.0;
+
+		if (s.frozen || client.cx <= 0 || client.cy <= 0 || !s.nativeSurface.HasActiveOverlayOrTool())
+		{
+			layer.advanceRequested = false;
+			layer.withdrawingHit = !layer.tiles.empty();
+			layer.tiles.clear();
+			layer.clock.active = false;
+			s.lastProClient = {};
+			return;
+		}
+		const bool sizeChanged = client.cx != s.lastProClient.cx || client.cy != s.lastProClient.cy;
+		const bool needsRedraw = s.proDirty || s.nativeSurface.IsDirty() || sizeChanged || continuous || layer.tiles.empty();
+		layer.tiles.resize(1);
+		auto& tile = layer.tiles[0];
+		tile.bounds = { 0, 0, client.cx, client.cy };
+		tile.capacity = client;
+		tile.capacityPolicy = Layers::CapacityPolicy::Fit;
+		tile.visible = true;
+		tile.partial = false;
+		tile.redraw = needsRedraw;
+		tile.damage = { 0, 0, client.cx, client.cy };
+		layer.advanceRequested = false;
+		s.lastProClient = client;
+		layer.clock.active = continuous;
+		if (continuous) layer.clock.nextDue = nowMs + 100.0;
+	}
+
+	HRESULT WhiteboardControlsHost::PaintWhiteboardPro(ID2D1DeviceContext* dc, std::uint64_t)
+	{
+		if (!dc) return E_INVALIDARG;
+		auto& s = *state_;
+		s.nativeSurface.Paint(dc, s.lastProClient.cx > 0 ? s.lastProClient : s.client, s.BuildProThemeSnapshot());
+		s.nativeSurface.ClearDirty();
+		s.proDirty = false;
+		return S_OK;
+	}
+
+	void WhiteboardControlsHost::AcceptWhiteboardPro(Layers::PresentationLayer& layer)
+	{
+		state_->acceptedProLayer = layer.committedRevision;
+	}
+
+	bool WhiteboardControlsHost::HasWhiteboardProOverlay() const noexcept
+	{
+		return state_->nativeSurface.HasActiveOverlayOrTool();
+	}
+
+	bool WhiteboardControlsHost::NeedsWhiteboardProFrames() const noexcept
+	{
+		return state_->nativeSurface.NeedsContinuousFrames();
+	}
+
+	bool WhiteboardControlsHost::OnWhiteboardProWheel(POINT client, int delta)
+	{
+		if (state_->frozen || !state_->nativeSurface.OnWheel(client, delta)) return false;
+		state_->proDirty = true;
+		if (state_->wake) state_->wake();
+		return true;
+	}
+
+	bool WhiteboardControlsHost::OnWhiteboardProKeyDown(WPARAM vk, bool ctrl, bool shift, bool alt)
+	{
+		if (state_->frozen || !state_->nativeSurface.OnKeyDown(vk, ctrl, shift, alt)) return false;
+		state_->proDirty = true;
+		if (state_->wake) state_->wake();
+		return true;
+	}
+
+	bool WhiteboardControlsHost::OnWhiteboardProDropFiles(HDROP hDrop)
+	{
+		if (state_->frozen || !state_->nativeSurface.OnDropFiles(hDrop)) return false;
+		state_->proDirty = true;
+		if (state_->wake) state_->wake();
+		return true;
 	}
 }

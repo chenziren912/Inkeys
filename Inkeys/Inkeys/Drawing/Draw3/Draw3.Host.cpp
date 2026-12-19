@@ -1648,7 +1648,7 @@ namespace Inkeys::Drawing::Draw3
 			void (*cancelClaimedContacts)(Impl&) = [](Impl& host)
 			{
 				// T0 退休尚未发布的候选，回滚后仍从旧目标的已提交版本恢复。
-				for (auto kind : {LayerKind::ShapeEditor, LayerKind::Controls, LayerKind::Cursor})
+				for (auto kind : {LayerKind::ShapeEditor, LayerKind::Controls, LayerKind::Cursor, LayerKind::WhiteboardPro})
 					host.presentation.CancelPreparedLayerWork(kind);
 				host.presentation.SceneTarget().inputRouter.CancelClaimed(host.input);
 			};

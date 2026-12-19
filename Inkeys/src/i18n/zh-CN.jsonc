@@ -101,6 +101,49 @@
         "WhiteboardBlankLabel": "空白",
         "WhiteboardDotsLabel": "点阵",
         "WhiteboardGridLabel": "网格",
+        "WhiteboardRuledLabel": "横线",
+        "WhiteboardTianZiLabel": "田字格",
+        "WhiteboardMiZiLabel": "米字格",
+        "WhiteboardPinyinLabel": "拼音格",
+        "WhiteboardEnglishLabel": "四线格",
+        "WhiteboardStaffLabel": "五线谱",
+        "WhiteboardAxesLabel": "坐标系",
+        "WhiteboardIsoLabel": "等距点",
+        "WhiteboardToolsLabel": "工具",
+        "WhiteboardClassroomLabel": "课堂",
+        "WhiteboardPagesLabel": "页面",
+        "WhiteboardExportLabel": "导出",
+        "WhiteboardBgImageLabel": "背景图片",
+        "WhiteboardClearBgLabel": "清除底图",
+        "WbToolSelectLabel": "选择",
+        "WbToolLassoLabel": "套索",
+        "WbToolImageLabel": "图片",
+        "WbToolTextLabel": "文本",
+        "WbToolStickyLabel": "便签",
+        "WbToolMindMapLabel": "导图",
+        "WbToolFunctionLabel": "函数",
+        "WbToolSolid3DLabel": "立体",
+        "WbToolRulerLabel": "直尺",
+        "WbToolSetSquareLabel": "三角板",
+        "WbToolProtractorLabel": "量角器",
+        "WbToolCompassLabel": "圆规",
+        "WbToolSmartPenLabel": "智能笔",
+        "WbToolShapeLabel": "形状",
+        "WbClassCurtainLabel": "幕布",
+        "WbClassSpotlightLabel": "聚光灯",
+        "WbClassMagnifierLabel": "放大镜",
+        "WbClassScratchLabel": "刮刮卡",
+        "WbClassMiniBoardLabel": "板中板",
+        "WbClassTimerLabel": "计时器",
+        "WbClassRollCallLabel": "点名",
+        "WbClassDiceLabel": "骰子",
+        "WbClassLotLabel": "抽签",
+        "WbExportPdfLabel": "导出 PDF",
+        "WbExportPngLabel": "导出 PNG",
+        "WbExportJpgLabel": "导出 JPG",
+        "WbExportBmpLabel": "导出 BMP",
+        "WbSaveProjectLabel": "保存工程",
+        "WbOpenProjectLabel": "打开工程",
         "WhiteboardUnsavedLabel": "部分页面未保存",
         "FreezeLabel": "定格",
         "CanvasDebugLabel": "可视化调试",
@@ -374,6 +417,7 @@
       "DrawEffects": "绘制效果",
       "DrawInteraction": "交互与手势",
       "DrawSave": "保存",
+      "DrawWhiteboard": "白板",
       "OperationModeSection": "操作模式",
       "IconArrangementSection": "图标排列",
       "AnimationSection": "动画",
@@ -1156,6 +1200,59 @@
           "N": "适用于触摸笔速橡皮的接触面积辅助",
           "E": "使橡皮粗细始终略大于手指，避免手指遮住橡皮光标。",
           "Note": "不建议大屏设备启用。"
+        }
+      },
+      "Whiteboard":
+      {
+        "ThemeSection": "默认外观",
+        "BgColor":
+        {
+          "N": "默认背景色",
+          "E": "新建白板时使用的背景底色。"
+        },
+        "BgPattern":
+        {
+          "N": "默认背景模板",
+          "E": "新建白板时默认叠加的纸张纹理。"
+        },
+        "ToolsSection": "智能辅助",
+        "SmartPen":
+        {
+          "N": "智能笔形状识别",
+          "E": "抬笔后自动将手绘线段、箭头与常见图形规整为标准几何。"
+        },
+        "Snap":
+        {
+          "N": "智能参考线吸附",
+          "E": "移动或缩放对象时自动显示对齐参考线并吸附。"
+        },
+        "SnapToGrid":
+        {
+          "N": "网格吸附",
+          "E": "启用参考线吸附时同步贴合背景网格。"
+        },
+        "ExportSection": "导出与工程",
+        "ExportFormat":
+        {
+          "N": "默认导出格式",
+          "E": "白板导出面板默认选中的文件格式。"
+        },
+        "ExportScale":
+        {
+          "N": "默认导出倍率",
+          "E": "导出图像与 PDF 时的像素清晰度倍率。"
+        },
+        "AutoSave":
+        {
+          "N": "自动保存工程",
+          "E": "退出白板或切换页面时自动保存 .inkb 工程文件。"
+        },
+        "ClassroomSection": "课堂工具",
+        "RollCallRoster":
+        {
+          "N": "随机点名默认名单",
+          "E": "使用逗号或换行分隔学生姓名，留空使用内置示例。",
+          "Hint": "例如：张三, 李四, 王五"
         }
       }
     },

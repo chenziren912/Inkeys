@@ -490,6 +490,38 @@ COMPCLASSPROFILE        UI                      "src\\UI\\compClassProfile.svg"
 
 COMPCLASSSWAP           UI                      "src\\UI\\compClassSwap.svg"
 
+BARWBTOOLS              UI                      "src\\UI\\barWbTools.svg"
+BARWBCLASSROOM          UI                      "src\\UI\\barWbClassroom.svg"
+BARWBPAGES              UI                      "src\\UI\\barWbPages.svg"
+BARWBEXPORT             UI                      "src\\UI\\barWbExport.svg"
+BARWBBGIMAGE            UI                      "src\\UI\\barWbBgImage.svg"
+
+BARWBLASSO              UI                      "src\\UI\\barWbLasso.svg"
+BARWBIMAGE              UI                      "src\\UI\\barWbImage.svg"
+BARWBTEXT               UI                      "src\\UI\\barWbText.svg"
+BARWBSTICKY             UI                      "src\\UI\\barWbSticky.svg"
+BARWBMINDMAP            UI                      "src\\UI\\barWbMindMap.svg"
+BARWBRULER              UI                      "src\\UI\\barWbRuler.svg"
+BARWBSETSQUARE          UI                      "src\\UI\\barWbSetSquare.svg"
+BARWBPROTRACTOR         UI                      "src\\UI\\barWbProtractor.svg"
+BARWBCOMPASS            UI                      "src\\UI\\barWbCompass.svg"
+BARWBSMARTPEN           UI                      "src\\UI\\barWbSmartPen.svg"
+
+BARWBCURTAIN            UI                      "src\\UI\\barWbCurtain.svg"
+BARWBSPOTLIGHT          UI                      "src\\UI\\barWbSpotlight.svg"
+BARWBMAGNIFIER          UI                      "src\\UI\\barWbMagnifier.svg"
+BARWBSCRATCH            UI                      "src\\UI\\barWbScratch.svg"
+BARWBMINIBOARD          UI                      "src\\UI\\barWbMiniBoard.svg"
+BARWBTIMER              UI                      "src\\UI\\barWbTimer.svg"
+BARWBROLLCALL           UI                      "src\\UI\\barWbRollCall.svg"
+BARWBDICE               UI                      "src\\UI\\barWbDice.svg"
+BARWBLOT                UI                      "src\\UI\\barWbLot.svg"
+
+BARWBEXPORTPDF          UI                      "src\\UI\\barWbExportPdf.svg"
+BARWBEXPORTIMG          UI                      "src\\UI\\barWbExportImg.svg"
+BARWBSAVEPROJECT        UI                      "src\\UI\\barWbSaveProject.svg"
+BARWBOPENPROJECT        UI                      "src\\UI\\barWbOpenProject.svg"
+
 
 /////////////////////////////////////////////////////////////////////////////
 //

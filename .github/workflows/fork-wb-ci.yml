@@ -79,7 +79,7 @@ jobs:
           }
           $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
 
-      - name: Compile-check D2D UI files (Patterns, Renderer, OverlayHost) with MSVC /W3 C++20
+      - name: Compile-check NativeSurface D2D UI with MSVC /W3 C++20
         shell: pwsh
         run: |
           $vswhere = "${Env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -92,11 +92,11 @@ jobs:
           @(
             "@echo off",
             "call `"$vcvars`" >nul || exit /b 1",
-            "cl.exe /nologo /c /std:c++20 /EHsc /utf-8 /W3 /O2 /MT /DNDEBUG /DUNICODE /D_UNICODE /DNOMINMAX /DWIN32_LEAN_AND_MEAN /I`"$srcDir`" `"$srcDir\WhiteboardPro.Patterns.cpp`" `"$srcDir\WhiteboardPro.Renderer.cpp`" `"$srcDir\WhiteboardPro.OverlayHost.cpp`" /Fo`"$outDir/`" || exit /b 1"
+            "cl.exe /nologo /c /std:c++20 /EHsc /utf-8 /W3 /O2 /MT /DNDEBUG /DUNICODE /D_UNICODE /DNOMINMAX /DWIN32_LEAN_AND_MEAN /I`"$srcDir`" `"$srcDir\WhiteboardPro.NativeSurface.cpp`" /Fo`"$outDir/`" || exit /b 1"
           ) | Set-Content -Path $bat -Encoding ASCII
           cmd.exe /d /c "`"$bat`""
-          if ($LASTEXITCODE -ne 0) { throw "D2D UI compilation failed (exit $LASTEXITCODE)" }
-          "- PASS ``WhiteboardPro.{Patterns,Renderer,OverlayHost}.cpp`` MSVC /W3 compile check" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          if ($LASTEXITCODE -ne 0) { throw "NativeSurface compilation failed (exit $LASTEXITCODE)" }
+          "- PASS ``WhiteboardPro.NativeSurface.cpp`` MSVC /W3 compile check" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
 
   headless-tests:
     name: InkeysHeadlessTests (x64 Release)

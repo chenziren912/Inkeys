@@ -119,7 +119,6 @@ int RunShapeCoreTests();
 #include <shellscalingapi.h>
 #include <shellapi.h>
 #include <shlobj.h>
-#include "Inkeys/Drawing/Draw3/WhiteboardPro/WhiteboardPro.OverlayHost.h"
 
 import Inkeys.UI.StartupPlacement;
 import Inkeys.UI.Bar.PresentationSource;
@@ -4657,49 +4656,6 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPWSTR lpC
 	jthread pptLinkageThread;
 	if (!isolatedStartupFailure) pptLinkageThread = jthread(PPTLinkageMain);
 
-	// WhiteboardPro 高级白板独立 UI 线程：监听 Ctrl+Shift+B 全局热键并驱动 OverlayHost 消息循环。
-	std::atomic<DWORD> whiteboardProThreadId{ 0 };
-	std::atomic<bool> whiteboardProThreadReady{ false };
-	jthread whiteboardProThread;
-	if (!isolatedStartupFailure)
-	{
-		whiteboardProThread = jthread([&](std::stop_token stop)
-		{
-			MSG msg{};
-			(void)PeekMessageW(&msg, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
-			whiteboardProThreadId.store(GetCurrentThreadId(), std::memory_order_release);
-			whiteboardProThreadReady.store(true, std::memory_order_release);
-			whiteboardProThreadReady.notify_all();
-			if (stop.stop_requested()) return;
-
-			const HRESULT comHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-			constexpr int kWbProHotkeyId = 0x4B57;
-			const bool hotkeyOk = RegisterHotKey(nullptr, kWbProHotkeyId,
-				MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, 'B') != FALSE;
-			if (hotkeyOk)
-				Inkeys::Log::Info(Inkeys::Log::Module::Main, "WhiteboardPro 热键已注册 (Ctrl+Shift+B)");
-			else
-				Inkeys::Log::Warn(Inkeys::Log::Module::Main, "WhiteboardPro 热键注册失败，错误码={}", GetLastError());
-
-			while (!stop.stop_requested())
-			{
-				const BOOL res = GetMessageW(&msg, nullptr, 0, 0);
-				if (res <= 0) break;
-				if (msg.message == WM_HOTKEY && msg.wParam == kWbProHotkeyId)
-				{
-					Inkeys::WhiteboardPro::OverlayHost::ToggleGlobal(nullptr);
-					continue;
-				}
-				TranslateMessage(&msg);
-				DispatchMessageW(&msg);
-			}
-
-			if (hotkeyOk) (void)UnregisterHotKey(nullptr, kWbProHotkeyId);
-			Inkeys::WhiteboardPro::OverlayHost::CloseGlobal();
-			if (SUCCEEDED(comHr)) CoUninitialize();
-		});
-	}
-
 	Inkeys::Log::Info(Inkeys::Log::Module::Main, "线程初始化完成");
 
 #pragma endregion
@@ -4861,15 +4817,6 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPWSTR lpC
 	if (magnifierThread.joinable()) { ShutdownTrace::Scope trace("main-join-magnifier"); magnifierThread.join(); }
 	if (pptLinkageThread.joinable()) { ShutdownTrace::Scope trace("main-join-ppt"); pptLinkageThread.join(); }
 	if (topWindowThread.joinable()) { ShutdownTrace::Scope trace("main-join-top-window"); topWindowThread.join(); }
-	if (whiteboardProThread.joinable())
-	{
-		ShutdownTrace::Scope trace("main-join-whiteboard-pro");
-		whiteboardProThread.request_stop();
-		whiteboardProThreadReady.wait(false, std::memory_order_acquire);
-		if (const DWORD tid = whiteboardProThreadId.load(std::memory_order_acquire))
-			(void)PostThreadMessageW(tid, WM_QUIT, 0, 0);
-		whiteboardProThread.join();
-	}
 	// 先停止 Draw3 设备/RTS，再由 Window Service 销毁其拥有的 Drawpad HWND。
 	{ ShutdownTrace::Scope trace("main-stop-draw3"); Inkeys::Drawing::Draw3::StopProduct(); }
 	// 先停止主题变更生产者，再排空最后的配置 FIFO；窗口服务/渲染管线仍在，供 Setting 完成释放。

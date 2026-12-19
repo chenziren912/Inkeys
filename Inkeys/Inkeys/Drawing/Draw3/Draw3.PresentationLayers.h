@@ -16,12 +16,12 @@
 
 namespace Inkeys::Drawing::Draw3::Layers
 {
-	enum class LayerKind { ShapeEditor, Controls, Cursor };
+	enum class LayerKind { ShapeEditor, Controls, Cursor, WhiteboardPro };
 	// order 与 LayerKind 的槽位一一对应，显示顺序只用于挂接 visual 和重放脏区。
-	inline constexpr std::array order{ LayerKind::ShapeEditor, LayerKind::Controls, LayerKind::Cursor };
+	inline constexpr std::array order{ LayerKind::ShapeEditor, LayerKind::Controls, LayerKind::Cursor, LayerKind::WhiteboardPro };
 	inline constexpr auto DisplayOrder(bool whiteboard) noexcept
 	{
-		return whiteboard ? std::array{ LayerKind::ShapeEditor, LayerKind::Cursor, LayerKind::Controls } : order;
+		return whiteboard ? std::array{ LayerKind::ShapeEditor, LayerKind::WhiteboardPro, LayerKind::Cursor, LayerKind::Controls } : order;
 	}
 
 	struct LayerSleepLatch { bool sleeping = false, finalFramePending = false; };

@@ -61,9 +61,14 @@ export namespace Inkeys::UI::Bar
 		// currentPage/totalPage 恒为常态页码；statusPrimary/statusSecondary 是门控到点后替换它们的状态文字，空串表示不替换该槽。
 		std::wstring currentPage, totalPage, statusPrimary, statusSecondary;
 		std::wstring previousLabel, nextLabel, moreLabel, unsavedLabel;
-		std::array<std::wstring, 3> actionLabels;
-		std::array<std::wstring, 3> patternLabels;
+		std::array<std::wstring, 7> actionLabels;
+		std::array<std::wstring, 11> patternLabels;
 		std::array<std::wstring, 2> sectionLabels;
+		std::wstring bgImageLabel, clearBgLabel;
+		std::array<std::wstring, 14> toolLabels;
+		std::array<std::wstring, 9> classroomLabels;
+		std::array<std::wstring, 6> exportLabels;
+		std::array<std::wstring, 3> subPanelHeadings;
 		std::uint32_t backgroundRgb = 0x123B32;
 		int pattern = 0;
 	};

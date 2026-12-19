@@ -306,6 +306,9 @@
     <ClInclude Include="Inkeys\UI\Whiteboard\Whiteboard.Theme.h">
       <Filter>Modules\Inkeys\UI\Whiteboard</Filter>
     </ClInclude>
+    <ClInclude Include="Inkeys\UI\Whiteboard\Whiteboard.Actions.h">
+      <Filter>Modules\Inkeys\UI\Whiteboard</Filter>
+    </ClInclude>
     <ClInclude Include="Inkeys\Drawing\Draw3\Draw3.WhiteboardModel.h">
       <Filter>Modules\Inkeys\Drawing\Draw3</Filter>
     </ClInclude>
@@ -336,13 +339,10 @@
     <ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Export.h">
       <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
     </ClInclude>
-    <ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Patterns.h">
+    <ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.NativeTheme.h">
       <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
     </ClInclude>
-    <ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Renderer.h">
-      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
-    </ClInclude>
-    <ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.OverlayHost.h">
+    <ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.NativeSurface.h">
       <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
     </ClInclude>
     <ClInclude Include="Inkeys\UI\Freeze\Freeze.MagnifierCoordinator.h">
@@ -2927,13 +2927,7 @@
     <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Export.cpp">
       <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
     </ClCompile>
-    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Patterns.cpp">
-      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
-    </ClCompile>
-    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Renderer.cpp">
-      <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
-    </ClCompile>
-    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.OverlayHost.cpp">
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.NativeSurface.cpp">
       <Filter>Modules\Inkeys\Drawing\Draw3\WhiteboardPro</Filter>
     </ClCompile>
     <ClCompile Include="Inkeys\Drawing\Draw3\Draw3.TransparentPresentation.cppm">
@@ -3483,6 +3477,90 @@
       <Filter>资源文件</Filter>
     </None>
     <None Include="src\UI\barWhiteboard.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbTools.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbClassroom.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbPages.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbExport.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbBgImage.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbLasso.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbImage.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbText.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbSticky.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbMindMap.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbRuler.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbSetSquare.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbProtractor.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbCompass.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbSmartPen.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbCurtain.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbSpotlight.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbMagnifier.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbScratch.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbMiniBoard.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbTimer.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbRollCall.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbDice.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbLot.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbExportPdf.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbExportImg.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbSaveProject.svg">
+      <Filter>资源文件</Filter>
+    </None>
+    <None Include="src\UI\barWbOpenProject.svg">
       <Filter>资源文件</Filter>
     </None>
     <None Include="src\UI\barMenu.svg">

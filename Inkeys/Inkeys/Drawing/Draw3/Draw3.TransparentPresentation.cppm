@@ -256,6 +256,7 @@ export namespace Inkeys::Drawing::Draw3
 		void SetControlsCaptureForTest(WhiteboardControlsTestProbe* probe) noexcept;
 		void SetControlsPainter(LayerPainter painter, std::function<bool(PresentationLayer&)> beginBatch = {},
 			std::function<void(size_t, HRESULT)> drawEnded = {}, std::function<void()> rejectBatch = {});
+		void SetWhiteboardProPainter(LayerPainter painter);
 		void SetCursorTilePainter(CursorTilePainter painter);
 		void UpdateLayerSleepFrames(bool debugEnabled, bool cursorDue = true, bool editorDue = true, bool controlsDue = true) noexcept;
 		bool HasPendingLayerFinalFrame() const noexcept;

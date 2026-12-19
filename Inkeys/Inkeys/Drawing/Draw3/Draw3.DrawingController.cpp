@@ -24557,7 +24557,7 @@ namespace Inkeys::Drawing::Draw3
 		// 形状编辑层认领、按在画布控制点 / 主体上的笔接触与其 tablet cursor（触觉书写波形，实机 12-12）。
 		struct ShapeHapticDrag { RoutedContactId id{}; std::uint32_t cursor = 0; } shapeHapticDrag;
 		std::shared_ptr<WhiteboardControlsHost> controlsHost;
-		std::uint64_t controlsRegistration = 0, controlsTargetGeneration = 0, controlsRevision = 0;
+		std::uint64_t controlsRegistration = 0, controlsTargetGeneration = 0, controlsRevision = 0, whiteboardProRevision = 0;
 		bool controlsFrozen = false, controlsTransitionPending = false;
 		bool controlsParked = false, controlsResuming = false;
 		EnvironmentTarget frozenControlsTarget{};
@@ -24686,7 +24686,7 @@ namespace Inkeys::Drawing::Draw3
 		const auto layerWait = [&](std::optional<double> nowMs = {}, std::optional<double>* controlsDue = nullptr) noexcept -> std::optional<double>
 		{
 			std::optional<double> result;
-			for (const auto kind : {LayerKind::ShapeEditor, LayerKind::Controls, LayerKind::Cursor})
+			for (const auto kind : {LayerKind::ShapeEditor, LayerKind::Controls, LayerKind::Cursor, LayerKind::WhiteboardPro})
 			{
 				const auto& slot = layerSlot(kind);
 				if (slot)
@@ -36257,6 +36257,13 @@ namespace Inkeys::Drawing::Draw3
 					controlsRevision = revision;
 					if (resumed) controlsResuming = false;
 				}
+				const auto& proCommitted = table.Committed(LayerKind::WhiteboardPro);
+				if (proCommitted.revision != whiteboardProRevision)
+				{
+					if (auto* proSlot = layerSlot(LayerKind::WhiteboardPro))
+						controlsHost->AcceptWhiteboardPro(*proSlot);
+					whiteboardProRevision = proCommitted.revision;
+				}
 				if (auto* probe = observer_.hiddenTestControls)
 				{
 					const auto& tiles = table.Committed(LayerKind::Controls).tiles;
@@ -36338,6 +36345,12 @@ namespace Inkeys::Drawing::Draw3
 				if (controlsFrozen || IsIconic(presentation_.Target().primary))
 				{
 					presentation_.CancelPreparedLayerWork(LayerKind::Controls);
+					presentation_.CancelPreparedLayerWork(LayerKind::WhiteboardPro);
+					auto& proLayer = presentation_.SceneTarget().upperLayers.Ensure(LayerKind::WhiteboardPro);
+					proLayer.withdrawingHit = !presentation_.CommittedLayerTiles(LayerKind::WhiteboardPro).tiles.empty();
+					proLayer.advanceRequested = false;
+					proLayer.tiles.clear();
+					proLayer.clock = {};
 					layer.withdrawingHit = !prior.tiles.empty();
 					layer.advanceRequested = false; // 冻结或最小化不开批次，推进需求作废。
 					layer.tiles.clear();
@@ -36351,8 +36364,14 @@ namespace Inkeys::Drawing::Draw3
 						invalidateControls();
 						controlsTargetGeneration = presentation_.Target().generation;
 						controlsRevision = prior.revision;
+						whiteboardProRevision = presentation_.CommittedLayerTiles(LayerKind::WhiteboardPro).revision;
+						controlsHost->SetOwnerWindow(presentation_.Target().primary);
 						// presenter 可被事务停放。弱引用避免旧一代回调延长交互实例寿命。
 						std::weak_ptr<WhiteboardControlsHost> weak = controlsHost;
+						presentation_.SetWhiteboardProPainter([weak](LayerKind, size_t, ID2D1DeviceContext* dc, uint64_t generation) {
+							auto host = weak.lock();
+							return host ? host->PaintWhiteboardPro(dc, generation) : E_ABORT;
+						});
 						presentation_.SetControlsCaptureForTest(observer_.hiddenTestControls);
 						presentation_.SetControlsPainter([weak](LayerKind, size_t index, ID2D1DeviceContext* dc, uint64_t generation) {
 							auto host = weak.lock();
@@ -36464,6 +36483,15 @@ namespace Inkeys::Drawing::Draw3
 						controlsHost->Prepare(layer, client, configuration_.dpiScale, page, total, whiteboardLoadPending(),
 							theme.backgroundRgb, int(theme.pattern), publishedWhiteboardUnsaved, whiteboardGeneration, nowMs,
 							presentation_.SceneTarget().transform.clientOriginOnScreen);
+					auto& proLayer = presentation_.SceneTarget().upperLayers.Ensure(LayerKind::WhiteboardPro);
+					double panX = 0.0, panY = 0.0;
+					if (!presentation_.SceneTarget().canvasViews.empty())
+					{
+						const auto& vp = presentation_.SceneTarget().canvasViews.front().viewport;
+						panX = vp.x;
+						panY = vp.y;
+					}
+					controlsHost->PrepareWhiteboardPro(proLayer, client, panX, panY, nowMs);
 				}
 			};
 			stageControls(layerNowMs);

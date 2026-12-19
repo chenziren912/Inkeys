@@ -2844,6 +2844,292 @@ namespace Inkeys::UI::Setting::Design
 		return changed;
 	}
 
+	namespace
+	{
+		// 与 WhiteboardVisual::ThemeColors 顺序保持一致，避免在 ImGui 设置页引入 D2D 头文件。
+		constexpr std::array<std::uint32_t, 6> kWbPresetColors{
+			0x123B32u, 0x172A46u, 0x000000u, 0xFFFFFFu, 0xE5E7EBu, 0xF5F1E6u
+		};
+		constexpr std::array<const char*, 6> kWbPresetLabels{
+			"#123B32", "#172A46", "#000000", "#FFFFFF", "#E5E7EB", "#F5F1E6"
+		};
+
+		ImU32 WbRgbToImU32(std::uint32_t rgb, int alpha = 255) noexcept
+		{
+			return IM_COL32((rgb >> 16) & 0xFFu, (rgb >> 8) & 0xFFu, rgb & 0xFFu, alpha);
+		}
+
+		bool WbIsLightRgb(std::uint32_t rgb) noexcept
+		{
+			return ((rgb >> 16) & 255u) * 299u + ((rgb >> 8) & 255u) * 587u + (rgb & 255u) * 114u > 128000u;
+		}
+
+		void DrawWbDashedLine(ImDrawList* draw, ImVec2 a, ImVec2 b, ImU32 color, float thickness, float dashLen, float gapLen)
+		{
+			const float dx = b.x - a.x;
+			const float dy = b.y - a.y;
+			const float len = std::hypot(dx, dy);
+			if (len <= 0.5F || dashLen <= 0.5F) return;
+			const float ux = dx / len;
+			const float uy = dy / len;
+			for (float pos = 0.0F; pos < len; pos += dashLen + gapLen)
+			{
+				const float endPos = (std::min)(len, pos + dashLen);
+				draw->AddLine({ a.x + ux * pos, a.y + uy * pos }, { a.x + ux * endPos, a.y + uy * endPos }, color, thickness);
+			}
+		}
+
+		void DrawWbColorSwatch(const LayoutRect& area, std::uint32_t rgb)
+		{
+			auto* draw = ImGui::GetWindowDrawList();
+			const float pad = Pixels(2.0F);
+			draw->AddRectFilled({ area.left + pad, area.top + pad }, { area.right - pad, area.bottom - pad },
+				WbRgbToImU32(rgb), Pixels(3.0F));
+			draw->AddRect({ area.left + pad, area.top + pad }, { area.right - pad, area.bottom - pad },
+				GetPalette().stroke, Pixels(3.0F));
+		}
+
+		void DrawWbPatternPreview(const LayoutRect& area, std::uint32_t rgb, int pattern)
+		{
+			auto* draw = ImGui::GetWindowDrawList();
+			const float s = Pixels(1.0F);
+			const float l = area.left + 1.0F, t = area.top + 1.0F, r = area.right - 1.0F, b = area.bottom - 1.0F;
+			const float w = r - l, h = b - t;
+			if (w <= 2.0F || h <= 2.0F) return;
+
+			const bool light = WbIsLightRgb(rgb);
+			const ImU32 fg = light ? IM_COL32(0, 0, 0, 62) : IM_COL32(255, 255, 255, 68);
+			const ImU32 fgMinor = light ? IM_COL32(0, 0, 0, 38) : IM_COL32(255, 255, 255, 42);
+			const ImU32 guideRed = light ? IM_COL32(214, 72, 72, 140) : IM_COL32(248, 132, 132, 135);
+			const ImU32 guideDash = light ? IM_COL32(214, 72, 72, 92) : IM_COL32(248, 132, 132, 92);
+			const ImU32 axisCol = light ? IM_COL32(36, 46, 62, 185) : IM_COL32(238, 242, 248, 185);
+			const float cx = (l + r) * 0.5F, cy = (t + b) * 0.5F;
+
+			draw->AddRectFilled({ l, t }, { r, b }, WbRgbToImU32(rgb), Pixels(3.0F));
+			draw->PushClipRect({ l + 1.0F, t + 1.0F }, { r - 1.0F, b - 1.0F }, true);
+			switch (pattern)
+			{
+			case 0: // Blank
+				break;
+			case 1: // Dots
+			{
+				const float step = 12.0F * s;
+				for (float x = cx - std::floor((cx - l) / step) * step; x < r; x += step)
+					for (float y = cy - std::floor((cy - t) / step) * step; y < b; y += step)
+						draw->AddCircleFilled({ x, y }, (std::max)(1.0F, 1.15F * s), fg);
+				break;
+			}
+			case 2: // Grid
+			{
+				const float step = 12.0F * s;
+				for (float x = cx - std::floor((cx - l) / step) * step; x < r; x += step)
+					draw->AddLine({ x, t }, { x, b }, fg, (std::max)(1.0F, s));
+				for (float y = cy - std::floor((cy - t) / step) * step; y < b; y += step)
+					draw->AddLine({ l, y }, { r, y }, fg, (std::max)(1.0F, s));
+				break;
+			}
+			case 3: // RuledLines
+			{
+				const float step = 12.0F * s;
+				for (float y = t + step; y < b - 2.0F * s; y += step)
+					draw->AddLine({ l + 3.0F * s, y }, { r - 3.0F * s, y }, fg, (std::max)(1.0F, s));
+				break;
+			}
+			case 4: // TianZiGe
+			case 5: // MiZiGe
+			{
+				const float side = (std::min)(w, h) * 0.62F;
+				const float bl = cx - side * 0.5F, bt = cy - side * 0.5F, br = cx + side * 0.5F, bb = cy + side * 0.5F;
+				draw->AddRect({ bl, bt }, { br, bb }, guideRed, 0.0F, 0, (std::max)(1.0F, 1.15F * s));
+				DrawWbDashedLine(draw, { cx, bt }, { cx, bb }, guideDash, (std::max)(1.0F, s), 3.0F * s, 2.5F * s);
+				DrawWbDashedLine(draw, { bl, cy }, { br, cy }, guideDash, (std::max)(1.0F, s), 3.0F * s, 2.5F * s);
+				if (pattern == 5)
+				{
+					DrawWbDashedLine(draw, { bl, bt }, { br, bb }, guideDash, (std::max)(1.0F, s), 3.0F * s, 2.5F * s);
+					DrawWbDashedLine(draw, { br, bt }, { bl, bb }, guideDash, (std::max)(1.0F, s), 3.0F * s, 2.5F * s);
+				}
+				break;
+			}
+			case 6: // PinyinGrid
+			{
+				const float gap = 6.5F * s;
+				const float topY = cy - gap * 1.5F;
+				draw->AddLine({ l + 3.0F * s, topY }, { r - 3.0F * s, topY }, fg, (std::max)(1.0F, s));
+				DrawWbDashedLine(draw, { l + 3.0F * s, topY + gap }, { r - 3.0F * s, topY + gap }, guideDash, (std::max)(1.0F, s), 3.5F * s, 2.5F * s);
+				draw->AddLine({ l + 3.0F * s, topY + gap * 2.0F }, { r - 3.0F * s, topY + gap * 2.0F }, guideRed, (std::max)(1.0F, 1.1F * s));
+				draw->AddLine({ l + 3.0F * s, topY + gap * 3.0F }, { r - 3.0F * s, topY + gap * 3.0F }, fg, (std::max)(1.0F, s));
+				break;
+			}
+			case 7: // EnglishFourLine
+			{
+				const float gap = 7.0F * s;
+				const float topY = cy - gap * 1.5F;
+				draw->AddLine({ l + 3.0F * s, topY }, { r - 3.0F * s, topY }, fgMinor, (std::max)(1.0F, s));
+				DrawWbDashedLine(draw, { l + 3.0F * s, topY + gap }, { r - 3.0F * s, topY + gap }, fgMinor, (std::max)(1.0F, s), 3.0F * s, 2.5F * s);
+				draw->AddLine({ l + 3.0F * s, topY + gap * 2.0F }, { r - 3.0F * s, topY + gap * 2.0F }, guideRed, (std::max)(1.0F, 1.2F * s));
+				draw->AddLine({ l + 3.0F * s, topY + gap * 3.0F }, { r - 3.0F * s, topY + gap * 3.0F }, fgMinor, (std::max)(1.0F, s));
+				break;
+			}
+			case 8: // MusicStaff
+			{
+				const float gap = 4.6F * s;
+				const float startY = cy - gap * 2.0F;
+				for (int i = 0; i < 5; ++i)
+					draw->AddLine({ l + 3.0F * s, startY + static_cast<float>(i) * gap },
+						{ r - 3.0F * s, startY + static_cast<float>(i) * gap }, fg, (std::max)(1.0F, s));
+				break;
+			}
+			case 9: // CoordinateAxes
+			{
+				const float step = 12.0F * s;
+				for (float x = cx - std::floor((cx - l) / step) * step; x < r; x += step)
+					draw->AddLine({ x, t }, { x, b }, fgMinor, 1.0F);
+				for (float y = cy - std::floor((cy - t) / step) * step; y < b; y += step)
+					draw->AddLine({ l, y }, { r, y }, fgMinor, 1.0F);
+				draw->AddLine({ l + 6.0F * s, cy }, { r - 6.0F * s, cy }, axisCol, (std::max)(1.0F, 1.3F * s));
+				draw->AddLine({ cx, b - 6.0F * s }, { cx, t + 6.0F * s }, axisCol, (std::max)(1.0F, 1.3F * s));
+				draw->AddTriangleFilled({ r - 5.0F * s, cy }, { r - 10.0F * s, cy - 3.0F * s }, { r - 10.0F * s, cy + 3.0F * s }, axisCol);
+				draw->AddTriangleFilled({ cx, t + 5.0F * s }, { cx - 3.0F * s, t + 10.0F * s }, { cx + 3.0F * s, t + 10.0F * s }, axisCol);
+				break;
+			}
+			case 10: // IsometricDots
+			{
+				const float dx = 13.0F * s;
+				const float dy = dx * 0.8660254F;
+				int rowIdx = 0;
+				for (float y = t + 8.0F * s; y < b - 4.0F * s; y += dy, ++rowIdx)
+				{
+					const float xShift = (rowIdx % 2 != 0) ? dx * 0.5F : 0.0F;
+					for (float x = l + 6.0F * s + xShift; x < r - 4.0F * s; x += dx)
+						draw->AddCircleFilled({ x, y }, (std::max)(1.0F, 1.15F * s), fg);
+				}
+				break;
+			}
+			default:
+				break;
+			}
+			draw->PopClipRect();
+		}
+	}
+
+	WhiteboardSettingsEvents RenderWhiteboardSettings(WhiteboardSettingsDraft& draft)
+	{
+		WhiteboardSettingsEvents events;
+		const auto& wb = I18nKey.SettingsUI.Draw.Whiteboard;
+		const auto& mainBtns = I18nKey.UI.Bar.MainButtons;
+
+		draft.pattern = std::clamp(draft.pattern, 0, 10);
+		draft.defaultExportFormat = std::clamp(draft.defaultExportFormat, 0, 3);
+		draft.defaultExportScale = std::clamp(draft.defaultExportScale, 1, 3);
+
+		// 默认外观：6 色预设 + 11 种背景模板
+		SectionHeader(IA(wb.ThemeSection).c_str());
+		{
+			int selectedColor = -1;
+			for (std::size_t i = 0; i < kWbPresetColors.size(); ++i)
+			{
+				if (kWbPresetColors[i] == draft.backgroundRgb)
+				{
+					selectedColor = static_cast<int>(i);
+					break;
+				}
+			}
+			std::vector<PreviewSelectorGroup> colorGroups(1);
+			colorGroups[0].selectedIndex = &selectedColor;
+			colorGroups[0].changed = &events.backgroundRgbChanged;
+			for (std::size_t i = 0; i < kWbPresetColors.size(); ++i)
+			{
+				const std::uint32_t rgb = kWbPresetColors[i];
+				colorGroups[0].items.push_back({ kWbPresetLabels[i],
+					[rgb](const LayoutRect& area) { DrawWbColorSwatch(area, rgb); } });
+			}
+			const auto colorInline = InlinePreviewSelector("##wb-bg-color-options", std::move(colorGroups));
+			SettingRow(SearchRows::WbBgColor.id, SearchRows::WbBgColor.Title().c_str(),
+				SearchRows::WbBgColor.Description().c_str(), "\uf2f5", 0.0F, 0.0F,
+				[](const LayoutRect&) {}, Card, Stroke, 0, IM_COL32_WHITE, false, nullptr, true, &colorInline);
+			if (events.backgroundRgbChanged && selectedColor >= 0 && selectedColor < static_cast<int>(kWbPresetColors.size()))
+				draft.backgroundRgb = kWbPresetColors[static_cast<std::size_t>(selectedColor)];
+		}
+		{
+			const std::array<const char*, 11> patternKeys{
+				mainBtns.WhiteboardBlankLabel, mainBtns.WhiteboardDotsLabel, mainBtns.WhiteboardGridLabel,
+				mainBtns.WhiteboardRuledLabel, mainBtns.WhiteboardTianZiLabel, mainBtns.WhiteboardMiZiLabel,
+				mainBtns.WhiteboardPinyinLabel, mainBtns.WhiteboardEnglishLabel, mainBtns.WhiteboardStaffLabel,
+				mainBtns.WhiteboardAxesLabel, mainBtns.WhiteboardIsoLabel
+			};
+			std::vector<PreviewSelectorGroup> patternGroups(1);
+			patternGroups[0].selectedIndex = &draft.pattern;
+			patternGroups[0].changed = &events.patternChanged;
+			const std::uint32_t bgRgb = draft.backgroundRgb;
+			for (int i = 0; i < 11; ++i)
+			{
+				patternGroups[0].items.push_back({ IA(patternKeys[static_cast<std::size_t>(i)]),
+					[bgRgb, i](const LayoutRect& area) { DrawWbPatternPreview(area, bgRgb, i); } });
+			}
+			const auto patternInline = InlinePreviewSelector("##wb-bg-pattern-options", std::move(patternGroups));
+			SettingRow(SearchRows::WbBgPattern.id, SearchRows::WbBgPattern.Title().c_str(),
+				SearchRows::WbBgPattern.Description().c_str(), "\uf592", 0.0F, 0.0F,
+				[](const LayoutRect&) {}, Card, Stroke, 0, IM_COL32_WHITE, false, nullptr, true, &patternInline);
+		}
+
+		// 智能辅助：智能笔识别 + 参考线吸附 / 网格吸附
+		SectionHeader(IA(wb.ToolsSection).c_str());
+		events.smartPenChanged = ToggleRow(SearchRows::WbSmartPen.id, SearchRows::WbSmartPen.Title().c_str(),
+			SearchRows::WbSmartPen.Description().c_str(), "\uf6dc", draft.smartPenEnabled);
+		{
+			const std::string snapGridTitle = SearchRows::WbSnapToGrid.Title();
+			const std::string snapGridDesc = SearchRows::WbSnapToGrid.Description();
+			auto snapGridInline = InlineToggle(SearchRows::WbSnapToGrid.id,
+				snapGridTitle.c_str(),
+				snapGridDesc.c_str(), nullptr,
+				draft.snapToGrid, events.snapToGridChanged, "##wb-snap-grid-inline", draft.snapEnabled);
+			snapGridInline.render = [render = std::move(snapGridInline.render)](const LayoutRect& bounds) {
+				render(bounds);
+				LocateRow(SearchRows::WbSnapToGrid.id, { bounds.left, bounds.top }, { bounds.right, bounds.bottom });
+			};
+			events.snapChanged = ToggleRow(SearchRows::WbSnap.id, SearchRows::WbSnap.Title().c_str(),
+				SearchRows::WbSnap.Description().c_str(), "\uec8d", draft.snapEnabled, nullptr, &snapGridInline);
+		}
+
+		// 导出与工程：默认格式、倍率、自动保存
+		SectionHeader(IA(wb.ExportSection).c_str());
+		events.exportFormatChanged = ComboRow(SearchRows::WbExportFormat.id, SearchRows::WbExportFormat.Title().c_str(),
+			SearchRows::WbExportFormat.Description().c_str(), "\uf67f",
+			draft.defaultExportFormat, { "PDF", "PNG", "JPG", "BMP" });
+		{
+			int scaleIndex = draft.defaultExportScale - 1;
+			events.exportScaleChanged = ComboRow(SearchRows::WbExportScale.id, SearchRows::WbExportScale.Title().c_str(),
+				SearchRows::WbExportScale.Description().c_str(), "\uf4c3",
+				scaleIndex, { "1x", "2x", "3x" });
+			if (events.exportScaleChanged)
+				draft.defaultExportScale = std::clamp(scaleIndex + 1, 1, 3);
+		}
+		events.autoSaveChanged = ToggleRow(SearchRows::WbAutoSave.id, SearchRows::WbAutoSave.Title().c_str(),
+			SearchRows::WbAutoSave.Description().c_str(), "\uf4cb", draft.autoSaveProject);
+
+		// 课堂工具：随机点名默认名单
+		SectionHeader(IA(wb.ClassroomSection).c_str());
+		{
+			const std::string rosterHint = IA(wb.RollCallRoster.Hint);
+			InlineRowContent rosterInline;
+			rosterInline.height = [](float) { return Pixels(ControlHeight); };
+			rosterInline.render = [&](const LayoutRect& bounds)
+			{
+				ImGui::SetCursorScreenPos({ bounds.left, bounds.top });
+				ImGui::SetNextItemWidth((std::max)(1.0F, bounds.Width()));
+				const bool entered = TextBox("##wb-roster-input", draft.rollCallRoster, rosterHint.c_str(),
+					ImGuiInputTextFlags_EnterReturnsTrue);
+				if (entered || ImGui::IsItemDeactivatedAfterEdit())
+					events.rollCallRosterCommitted = true;
+			};
+			SettingRow(SearchRows::WbRollCallRoster.id, SearchRows::WbRollCallRoster.Title().c_str(),
+				SearchRows::WbRollCallRoster.Description().c_str(), "\uf4b8", 0.0F, 0.0F,
+				[](const LayoutRect&) {}, Card, Stroke, 0, IM_COL32_WHITE, false, nullptr, true, &rosterInline);
+		}
+
+		return events;
+	}
+
 	bool RenderCanvasCache(CanvasCacheDraft& draft)
 	{
 		using Limits = Inkeys::CanvasCacheCustomLimits;

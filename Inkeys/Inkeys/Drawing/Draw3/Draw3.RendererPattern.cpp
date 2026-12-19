@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -120,39 +121,193 @@ namespace Inkeys::Drawing::Draw3
 		try
 		{
 			whiteboardPatternPrimitives_.clear();
-			EnumerateWhiteboardPatternPrimitives(params, static_cast<int>(target.left),
-				static_cast<int>(target.top), static_cast<int>(target.right),
-				static_cast<int>(target.bottom),
-				[this](double x0, double y0, double x1, double y1, float halfWidth)
+			struct StyledLine
+			{
+				double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
+				float halfWidth = 0.5f;
+				bool dashed = false;
+				float alphaScale = 1.0f;
+			};
+			std::vector<StyledLine> styledLines;
+
+			const auto emitFast = [this](double x0, double y0, double x1, double y1, float halfWidth)
+			{
+				// 先拆开中心整数与小数再转 float，避免屏幕位置改变时损失不同的尾数。
+				const double left = std::floor(x0), top = std::floor(y0);
+				const float kind = x0 != x1 ? 2.f : y0 != y1 ? 1.f : 0.f; // 横线、竖线、圆点。
+				whiteboardPatternPrimitives_.push_back(ShapePrimitive{
+					{ static_cast<float>(left), static_cast<float>(top), halfWidth, static_cast<float>(x0 - left) },
+					{ static_cast<float>(std::floor(x1)), static_cast<float>(std::floor(y1)),
+					  static_cast<float>(y0 - top), kind } });
+			};
+			const auto emitStyled = [&styledLines](double x0, double y0, double x1, double y1,
+				float halfWidth, bool dashed, float alphaScale)
+			{
+				styledLines.push_back(StyledLine{ x0, y0, x1, y1, halfWidth, dashed, alphaScale });
+			};
+
+			if (params.kind == WhiteboardPattern::Dots || params.kind == WhiteboardPattern::Grid)
+			{
+				EnumerateWhiteboardPatternPrimitives(params, static_cast<int>(target.left),
+					static_cast<int>(target.top), static_cast<int>(target.right),
+					static_cast<int>(target.bottom), emitFast);
+			}
+			else
+			{
+				EnumerateWhiteboardPatternExtended(params, static_cast<int>(target.left),
+					static_cast<int>(target.top), static_cast<int>(target.right),
+					static_cast<int>(target.bottom), emitFast, emitStyled);
+			}
+
+			whiteboardPatternLastPrimitiveCount_ = whiteboardPatternPrimitives_.size() + styledLines.size();
+			if (whiteboardPatternLastPrimitiveCount_ == 0) return true;
+
+			SetOMTarget(backBufferRTV.Get());
+			context->RSSetScissorRects(1, &target);
+			bool ok = true;
+			if (!whiteboardPatternPrimitives_.empty())
+			{
+				// PS 对背景图元输出 color.rgb * (color.a * coverage)，under 混合只读取 target0。
+				const DirectX::XMFLOAT4 color(params.shade, params.shade, params.shade,
+					kWhiteboardPatternAlpha);
+				const int result = DrawShapePrimitives(
+					std::span<const ShapePrimitive>(whiteboardPatternPrimitives_),
+					ShapePrimitiveKind::WhiteboardBackground, color, InkOperatorKind::Draw,
+					whiteboardPatternUnderBlendState_.Get(), 0.0f, laserScissorRasterState.Get());
+				ok = (result == 0);
+			}
+
+			if (ok && !styledLines.empty() && EnsureShapePipeline())
+			{
+				struct PatternGpuLine
 				{
-					// 先拆开中心整数与小数再转 float，避免屏幕位置改变时损失不同的尾数。
-					const double left = std::floor(x0), top = std::floor(y0);
-					const float kind = x0 != x1 ? 2.f : y0 != y1 ? 1.f : 0.f; // 横线、竖线、圆点。
-					whiteboardPatternPrimitives_.push_back(ShapePrimitive{
-						{ static_cast<float>(left), static_cast<float>(top), halfWidth, static_cast<float>(x0 - left) },
-						{ static_cast<float>(std::floor(x1)), static_cast<float>(std::floor(y1)),
-						  static_cast<float>(y0 - top), kind } });
-				});
+					float x0, y0, x1, y1;
+					float p2x, p2y, p3x, p3y;
+					float pathStart, pathLength, halfWidth, radius;
+					float kindBits, flagsBits, totalLength, pad;
+				};
+				static_assert(sizeof(PatternGpuLine) == 4 * sizeof(InkPoint));
+				struct PatternShapeConstants
+				{
+					DirectX::XMFLOAT2 screen;
+					std::uint32_t bufferOffset = 0, pass = 0;
+					DirectX::XMFLOAT4 color;
+					DirectX::XMFLOAT2 origin;
+					float dashOffset = 0.0f;
+					std::uint32_t dashKind = 0;
+					DirectX::XMFLOAT4 rect;
+					DirectX::XMFLOAT2 dash = { 3.0f, 3.0f };
+					DirectX::XMFLOAT2 dashPadding = {};
+				};
+				static_assert(sizeof(PatternShapeConstants) == 80);
+
+				std::stable_sort(styledLines.begin(), styledLines.end(),
+					[](const StyledLine& a, const StyledLine& b) noexcept
+					{
+						if (a.dashed != b.dashed) return a.dashed < b.dashed;
+						return a.alphaScale < b.alphaScale;
+					});
+
+				std::vector<PatternGpuLine> gpuBatch;
+				const float blendFactor[4] = {};
+				context->OMSetBlendState(whiteboardPatternUnderBlendState_.Get(), blendFactor, 0xFFFFFFFF);
+				context->RSSetState(laserScissorRasterState.Get());
+				context->RSSetScissorRects(1, &target);
+				context->IASetInputLayout(nullptr);
+				context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+				context->VSSetShader(shapeVertexShader_.Get(), nullptr, 0);
+				context->PSSetShader(shapePixelShader_.Get(), nullptr, 0);
+				ID3D11ShaderResourceView* srvs[] = { inkDataSRV.Get() };
+				context->VSSetShaderResources(0, 1, srvs);
+				ID3D11Buffer* cbs[] = { shapeCB_.Get() };
+				context->VSSetConstantBuffers(4, 1, cbs);
+				context->PSSetConstantBuffers(4, 1, cbs);
+
+				const std::size_t maxBatch = kMaxBufferCapacity / 4;
+				std::size_t cursor = 0;
+				while (ok && cursor < styledLines.size())
+				{
+					const bool dashed = styledLines[cursor].dashed;
+					const float alphaScale = styledLines[cursor].alphaScale;
+					std::size_t groupEnd = cursor + 1;
+					while (groupEnd < styledLines.size() &&
+						styledLines[groupEnd].dashed == dashed &&
+						styledLines[groupEnd].alphaScale == alphaScale)
+					{
+						++groupEnd;
+					}
+
+					std::size_t pos = cursor;
+					while (ok && pos < groupEnd)
+					{
+						const std::size_t count = (std::min)(groupEnd - pos, maxBatch);
+						gpuBatch.clear();
+						gpuBatch.reserve(count);
+						for (std::size_t i = 0; i < count; ++i)
+						{
+							const StyledLine& seg = styledLines[pos + i];
+							const double dx = seg.x1 - seg.x0;
+							const double dy = seg.y1 - seg.y0;
+							const float len = static_cast<float>(std::sqrt(dx * dx + dy * dy));
+							gpuBatch.push_back(PatternGpuLine{
+								static_cast<float>(seg.x0), static_cast<float>(seg.y0),
+								static_cast<float>(seg.x1), static_cast<float>(seg.y1),
+								0.0f, 0.0f, 0.0f, 0.0f,
+								0.0f, len, seg.halfWidth, 0.0f,
+								std::bit_cast<float>(0u), std::bit_cast<float>(0u), len, 0.0f });
+						}
+
+						const std::size_t pointCount = count * 4;
+						D3D11_MAP mapType = D3D11_MAP_WRITE_NO_OVERWRITE;
+						if (useDefaultStructuredUpload_ || !mapNoOverwriteOnDynamicBufferSRV ||
+							m_bufferHead + pointCount > kMaxBufferCapacity)
+						{
+							mapType = D3D11_MAP_WRITE_DISCARD;
+							m_bufferHead = 0;
+						}
+						const auto bufferOffset = static_cast<std::uint32_t>(m_bufferHead);
+						if (FAILED(UploadStructuredBuffer(inkDataBuffer.Get(), gpuBatch.data(),
+							static_cast<UINT>(count * sizeof(PatternGpuLine)),
+							bufferOffset * sizeof(InkPoint), mapType)))
+						{
+							ok = false;
+							break;
+						}
+						m_bufferHead += pointCount;
+
+						D3D11_MAPPED_SUBRESOURCE mapped = {};
+						if (FAILED(context->Map(shapeCB_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
+						{
+							ok = false;
+							break;
+						}
+						auto* sc = static_cast<PatternShapeConstants*>(mapped.pData);
+						*sc = PatternShapeConstants{};
+						sc->screen = { viewportWidth, viewportHeight };
+						sc->bufferOffset = bufferOffset;
+						sc->pass = 0;
+						sc->color = { params.shade, params.shade, params.shade, kWhiteboardPatternAlpha * alphaScale };
+						sc->origin = { 0.0f, 0.0f };
+						sc->dashKind = dashed ? 1u : 0u;
+						sc->dash = { 3.0f, 3.0f };
+						context->Unmap(shapeCB_.Get(), 0);
+
+						context->Draw(static_cast<UINT>(count * 6), 0);
+						pos += count;
+					}
+					cursor = groupEnd;
+				}
+			}
+
+			context->RSSetState(rasterState.Get()); // 恢复普通光栅状态，避免影响后续 pass。
+			return ok;
 		}
 		catch (...)
 		{
 			whiteboardPatternPrimitives_.clear();
+			context->RSSetState(rasterState.Get());
 			return false;
 		}
-		whiteboardPatternLastPrimitiveCount_ = whiteboardPatternPrimitives_.size();
-		if (whiteboardPatternPrimitives_.empty()) return true;
-
-		SetOMTarget(backBufferRTV.Get());
-		context->RSSetScissorRects(1, &target);
-		// PS 对背景图元输出 color.rgb * (color.a * coverage)，under 混合只读取 target0。
-		const DirectX::XMFLOAT4 color(params.shade, params.shade, params.shade,
-			kWhiteboardPatternAlpha);
-		const int result = DrawShapePrimitives(
-			std::span<const ShapePrimitive>(whiteboardPatternPrimitives_),
-			ShapePrimitiveKind::WhiteboardBackground, color, InkOperatorKind::Draw,
-			whiteboardPatternUnderBlendState_.Get(), 0.0f, laserScissorRasterState.Get());
-		context->RSSetState(rasterState.Get()); // 恢复普通光栅状态，避免影响后续 pass。
-		return result == 0;
 	}
 
 	namespace

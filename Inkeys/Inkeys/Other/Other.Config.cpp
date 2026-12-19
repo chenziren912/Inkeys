@@ -275,7 +275,7 @@ namespace
 			{ return item.type() == Json::intValue || item.type() == Json::uintValue; };
 			// 严验原始整数类型与范围；浮点、布尔、超宽或缺项都回退整个主题。
 			if (!integer(rgb) || !rgb.isUInt() || rgb.asUInt() > 0xFFFFFF
-				|| !integer(pattern) || !pattern.isUInt() || pattern.asUInt() > 2) return false;
+				|| !integer(pattern) || !pattern.isUInt() || pattern.asUInt() > 10) return false;
 			result = { rgb.asUInt(), pattern.asUInt() }; return true;
 		}
 		static Json::Value ToJson(const Inkeys::WhiteboardThemePreference& value)
@@ -1274,9 +1274,21 @@ namespace Inkeys
 
 	bool Config::SetWhiteboardThemeDefault(std::uint32_t backgroundRgb, std::uint32_t pattern) noexcept
 	{
-		if (backgroundRgb > 0xFFFFFF || pattern > 2) return false;
+		if (backgroundRgb > 0xFFFFFF || pattern > 10) return false;
 		const WhiteboardThemePreference next{ backgroundRgb, pattern };
 		return Drawing.Whiteboard.DefaultTheme.exchange(next) != next;
+	}
+
+	std::wstring Config::GetWhiteboardRollCallRoster() const
+	{
+		std::shared_lock lock(rwMutex);
+		return Drawing.Whiteboard.RollCallRoster;
+	}
+
+	void Config::SetWhiteboardRollCallRoster(std::wstring roster)
+	{
+		std::unique_lock lock(rwMutex);
+		Drawing.Whiteboard.RollCallRoster = std::move(roster);
 	}
 
 	std::string Config::GetUploadInfo()
@@ -1528,6 +1540,8 @@ namespace Inkeys
 		auto& whiteboard = Application.WhiteboardShortcut;
 		whiteboard.NamePreset = Business::DesktopShortcut::NormalizePreset(whiteboard.NamePreset.load(), whiteboard.CustomName,
 			true, 0, Business::DesktopShortcut::Kind::Whiteboard);
+		Drawing.Whiteboard.DefaultExportFormat = std::clamp(Drawing.Whiteboard.DefaultExportFormat.load(), 0, 3);
+		Drawing.Whiteboard.DefaultExportScale = std::clamp(Drawing.Whiteboard.DefaultExportScale.load(), 1, 3);
 	}
 
 	void Config::OverlayDocument(Json::Value& root)

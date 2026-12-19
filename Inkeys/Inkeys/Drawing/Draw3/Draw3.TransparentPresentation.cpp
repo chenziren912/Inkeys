@@ -2380,6 +2380,7 @@ namespace Inkeys::Drawing::Draw3
 		size_t flipBuffer = 0;
 		LayerPainter layerPainter;
 		LayerPainter controlsPainter;
+		LayerPainter whiteboardProPainter;
 		bool rejectControlsCommit = false;
 		WhiteboardControlsTestProbe* captureProbe = nullptr;
 		std::function<bool(PresentationLayer&)> beginControlsBatch;
@@ -2391,7 +2392,9 @@ namespace Inkeys::Drawing::Draw3
 		}
 		const LayerPainter& Painter(LayerKind kind) const noexcept
 		{
-			return kind == LayerKind::Controls && controlsPainter ? controlsPainter : layerPainter;
+			if (kind == LayerKind::Controls && controlsPainter) return controlsPainter;
+			if (kind == LayerKind::WhiteboardPro && whiteboardProPainter) return whiteboardProPainter;
+			return layerPainter;
 		}
 		std::function<void(HRESULT)> shapeDrawEnded;
 		CursorTilePainter cursorTilePainter;
@@ -3404,6 +3407,12 @@ namespace Inkeys::Drawing::Draw3
 		impl_->controlsRejected = std::move(rejectBatch);
 	}
 
+	void TransparentPresentationController::SetWhiteboardProPainter(LayerPainter painter)
+	{
+		CancelPreparedLayerWork(LayerKind::WhiteboardPro);
+		impl_->whiteboardProPainter = std::move(painter);
+	}
+
 	void TransparentPresentationController::SetCursorTilePainter(CursorTilePainter painter)
 	{
 		CancelPreparedLayerWork(LayerKind::Cursor);
@@ -3953,6 +3962,7 @@ namespace Inkeys::Drawing::Draw3
 		impl_->sceneTarget.window = {};
 		impl_->layerPainter = {};
 		impl_->controlsPainter = {};
+		impl_->whiteboardProPainter = {};
 		impl_->beginControlsBatch = {};
 		impl_->controlsDrawEnded = {};
 		impl_->controlsRejected = {};
@@ -6972,16 +6982,20 @@ namespace Inkeys::Drawing::Draw3
 			probe.links.clear();
 			tree.probe = &probe;
 			// 容器按显示顺序挂接，块仍按原槽位提交。逐层检查相邻关系及块的父容器。
-			const std::array boardOrder{LayerKind::ShapeEditor, LayerKind::Cursor, LayerKind::Controls};
-			if (submit() != SubmitResult::Accepted || probe.links.size() != 7) return fail("whiteboard visual count");
+			const std::array boardOrder{LayerKind::ShapeEditor, LayerKind::WhiteboardPro, LayerKind::Cursor, LayerKind::Controls};
+			if (submit() != SubmitResult::Accepted || probe.links.size() != 8) return fail("whiteboard visual count");
 			for (size_t i = 0; i < boardOrder.size(); ++i)
 			{
 				const auto slot = static_cast<size_t>(boardOrder[i]);
 				const auto& group = probe.links[1 + i];
-				const auto& block = probe.links[4 + slot];
 				if (group.child != tree.upper[slot].container.Get() || group.parent != tree.rootVisual.Get() ||
-					!group.above || group.relative != probe.links[i].child || block.parent != group.child ||
-					block.child != tree.upper[slot].tiles.front().visual.Get()) return fail("whiteboard visual order and ownership");
+					!group.above || group.relative != probe.links[i].child) return fail("whiteboard visual order");
+				if (boardOrder[i] != LayerKind::WhiteboardPro)
+				{
+					const auto& block = probe.links[5 + slot];
+					if (block.parent != group.child || block.child != tree.upper[slot].tiles.front().visual.Get())
+						return fail("whiteboard visual ownership");
+				}
 			}
 			if (!presenter.ReleaseSession(true)) return fail("whiteboard DComp leave");
 			std::fputs("[Draw3Layers] PASS DComp\n", stderr);

@@ -5413,6 +5413,35 @@ SettingSessionCoroutine RunSettingSession()
 						}
 						break;
 					}
+					if (destination.section == Design::Section::DrawWhiteboard)
+					{
+						Design::PageHeader(IA(I18nKey.SettingsUI.Design.DrawWhiteboard).c_str());
+						auto& wb = Inkeys::config.Drawing.Whiteboard;
+						const auto theme = wb.DefaultTheme.load();
+						Design::WhiteboardSettingsDraft draft{
+							theme.backgroundRgb, static_cast<int>(theme.pattern),
+							wb.SmartPenEnabled.load(), wb.SnapEnabled.load(), wb.SnapToGrid.load(),
+							wb.DefaultExportFormat.load(), wb.DefaultExportScale.load(),
+							wb.AutoSaveProject.load(),
+							utf16ToUtf8(Inkeys::config.GetWhiteboardRollCallRoster())
+						};
+						const auto ev = Design::RenderWhiteboardSettings(draft);
+						if (ev.Changed())
+						{
+							if (ev.backgroundRgbChanged || ev.patternChanged)
+								(void)Inkeys::config.SetWhiteboardThemeDefault(draft.backgroundRgb, static_cast<std::uint32_t>(draft.pattern));
+							if (ev.smartPenChanged) wb.SmartPenEnabled = draft.smartPenEnabled;
+							if (ev.snapChanged) wb.SnapEnabled = draft.snapEnabled;
+							if (ev.snapToGridChanged) wb.SnapToGrid = draft.snapToGrid;
+							if (ev.exportFormatChanged) wb.DefaultExportFormat = draft.defaultExportFormat;
+							if (ev.exportScaleChanged) wb.DefaultExportScale = draft.defaultExportScale;
+							if (ev.autoSaveChanged) wb.AutoSaveProject = draft.autoSaveProject;
+							if (ev.rollCallRosterCommitted)
+								Inkeys::config.SetWhiteboardRollCallRoster(utf8ToUtf16(draft.rollCallRoster));
+							QueueConfigWrite();
+						}
+						break;
+					}
 					// 其余两个子页：绘制效果（笔迹视觉）与交互与手势（输入、橡皮、光标、白板、触觉）。
 					const bool effectsPage = destination.section == Design::Section::DrawEffects;
 					Design::PageHeader(IA(effectsPage ? I18nKey.SettingsUI.Design.DrawEffects : I18nKey.SettingsUI.Design.DrawInteraction).c_str());

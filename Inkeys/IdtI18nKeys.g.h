@@ -104,6 +104,49 @@ inline constexpr struct I18nKeyRoot
                 const char* WhiteboardBlankLabel = "UI/Bar/MainButtons/WhiteboardBlankLabel";
                 const char* WhiteboardDotsLabel = "UI/Bar/MainButtons/WhiteboardDotsLabel";
                 const char* WhiteboardGridLabel = "UI/Bar/MainButtons/WhiteboardGridLabel";
+                const char* WhiteboardRuledLabel = "UI/Bar/MainButtons/WhiteboardRuledLabel";
+                const char* WhiteboardTianZiLabel = "UI/Bar/MainButtons/WhiteboardTianZiLabel";
+                const char* WhiteboardMiZiLabel = "UI/Bar/MainButtons/WhiteboardMiZiLabel";
+                const char* WhiteboardPinyinLabel = "UI/Bar/MainButtons/WhiteboardPinyinLabel";
+                const char* WhiteboardEnglishLabel = "UI/Bar/MainButtons/WhiteboardEnglishLabel";
+                const char* WhiteboardStaffLabel = "UI/Bar/MainButtons/WhiteboardStaffLabel";
+                const char* WhiteboardAxesLabel = "UI/Bar/MainButtons/WhiteboardAxesLabel";
+                const char* WhiteboardIsoLabel = "UI/Bar/MainButtons/WhiteboardIsoLabel";
+                const char* WhiteboardToolsLabel = "UI/Bar/MainButtons/WhiteboardToolsLabel";
+                const char* WhiteboardClassroomLabel = "UI/Bar/MainButtons/WhiteboardClassroomLabel";
+                const char* WhiteboardPagesLabel = "UI/Bar/MainButtons/WhiteboardPagesLabel";
+                const char* WhiteboardExportLabel = "UI/Bar/MainButtons/WhiteboardExportLabel";
+                const char* WhiteboardBgImageLabel = "UI/Bar/MainButtons/WhiteboardBgImageLabel";
+                const char* WhiteboardClearBgLabel = "UI/Bar/MainButtons/WhiteboardClearBgLabel";
+                const char* WbToolSelectLabel = "UI/Bar/MainButtons/WbToolSelectLabel";
+                const char* WbToolLassoLabel = "UI/Bar/MainButtons/WbToolLassoLabel";
+                const char* WbToolImageLabel = "UI/Bar/MainButtons/WbToolImageLabel";
+                const char* WbToolTextLabel = "UI/Bar/MainButtons/WbToolTextLabel";
+                const char* WbToolStickyLabel = "UI/Bar/MainButtons/WbToolStickyLabel";
+                const char* WbToolMindMapLabel = "UI/Bar/MainButtons/WbToolMindMapLabel";
+                const char* WbToolFunctionLabel = "UI/Bar/MainButtons/WbToolFunctionLabel";
+                const char* WbToolSolid3DLabel = "UI/Bar/MainButtons/WbToolSolid3DLabel";
+                const char* WbToolRulerLabel = "UI/Bar/MainButtons/WbToolRulerLabel";
+                const char* WbToolSetSquareLabel = "UI/Bar/MainButtons/WbToolSetSquareLabel";
+                const char* WbToolProtractorLabel = "UI/Bar/MainButtons/WbToolProtractorLabel";
+                const char* WbToolCompassLabel = "UI/Bar/MainButtons/WbToolCompassLabel";
+                const char* WbToolSmartPenLabel = "UI/Bar/MainButtons/WbToolSmartPenLabel";
+                const char* WbToolShapeLabel = "UI/Bar/MainButtons/WbToolShapeLabel";
+                const char* WbClassCurtainLabel = "UI/Bar/MainButtons/WbClassCurtainLabel";
+                const char* WbClassSpotlightLabel = "UI/Bar/MainButtons/WbClassSpotlightLabel";
+                const char* WbClassMagnifierLabel = "UI/Bar/MainButtons/WbClassMagnifierLabel";
+                const char* WbClassScratchLabel = "UI/Bar/MainButtons/WbClassScratchLabel";
+                const char* WbClassMiniBoardLabel = "UI/Bar/MainButtons/WbClassMiniBoardLabel";
+                const char* WbClassTimerLabel = "UI/Bar/MainButtons/WbClassTimerLabel";
+                const char* WbClassRollCallLabel = "UI/Bar/MainButtons/WbClassRollCallLabel";
+                const char* WbClassDiceLabel = "UI/Bar/MainButtons/WbClassDiceLabel";
+                const char* WbClassLotLabel = "UI/Bar/MainButtons/WbClassLotLabel";
+                const char* WbExportPdfLabel = "UI/Bar/MainButtons/WbExportPdfLabel";
+                const char* WbExportPngLabel = "UI/Bar/MainButtons/WbExportPngLabel";
+                const char* WbExportJpgLabel = "UI/Bar/MainButtons/WbExportJpgLabel";
+                const char* WbExportBmpLabel = "UI/Bar/MainButtons/WbExportBmpLabel";
+                const char* WbSaveProjectLabel = "UI/Bar/MainButtons/WbSaveProjectLabel";
+                const char* WbOpenProjectLabel = "UI/Bar/MainButtons/WbOpenProjectLabel";
                 const char* WhiteboardUnsavedLabel = "UI/Bar/MainButtons/WhiteboardUnsavedLabel";
                 const char* FreezeLabel = "UI/Bar/MainButtons/FreezeLabel";
                 const char* CanvasDebugLabel = "UI/Bar/MainButtons/CanvasDebugLabel";
@@ -377,6 +420,7 @@ inline constexpr struct I18nKeyRoot
             const char* DrawEffects = "SettingsUI/Design/DrawEffects";
             const char* DrawInteraction = "SettingsUI/Design/DrawInteraction";
             const char* DrawSave = "SettingsUI/Design/DrawSave";
+            const char* DrawWhiteboard = "SettingsUI/Design/DrawWhiteboard";
             const char* OperationModeSection = "SettingsUI/Design/OperationModeSection";
             const char* IconArrangementSection = "SettingsUI/Design/IconArrangementSection";
             const char* AnimationSection = "SettingsUI/Design/AnimationSection";
@@ -1161,6 +1205,59 @@ inline constexpr struct I18nKeyRoot
                     const char* Note = "SettingsUI/Draw/Eraser/TouchArea/Note";
                 } TouchArea{};
             } Eraser{};
+            struct Node__SettingsUI__Draw__Whiteboard
+            {
+                const char* ThemeSection = "SettingsUI/Draw/Whiteboard/ThemeSection";
+                struct Node__SettingsUI__Draw__Whiteboard__BgColor
+                {
+                    const char* N = "SettingsUI/Draw/Whiteboard/BgColor/N";
+                    const char* E = "SettingsUI/Draw/Whiteboard/BgColor/E";
+                } BgColor{};
+                struct Node__SettingsUI__Draw__Whiteboard__BgPattern
+                {
+                    const char* N = "SettingsUI/Draw/Whiteboard/BgPattern/N";
+                    const char* E = "SettingsUI/Draw/Whiteboard/BgPattern/E";
+                } BgPattern{};
+                const char* ToolsSection = "SettingsUI/Draw/Whiteboard/ToolsSection";
+                struct Node__SettingsUI__Draw__Whiteboard__SmartPen
+                {
+                    const char* N = "SettingsUI/Draw/Whiteboard/SmartPen/N";
+                    const char* E = "SettingsUI/Draw/Whiteboard/SmartPen/E";
+                } SmartPen{};
+                struct Node__SettingsUI__Draw__Whiteboard__Snap
+                {
+                    const char* N = "SettingsUI/Draw/Whiteboard/Snap/N";
+                    const char* E = "SettingsUI/Draw/Whiteboard/Snap/E";
+                } Snap{};
+                struct Node__SettingsUI__Draw__Whiteboard__SnapToGrid
+                {
+                    const char* N = "SettingsUI/Draw/Whiteboard/SnapToGrid/N";
+                    const char* E = "SettingsUI/Draw/Whiteboard/SnapToGrid/E";
+                } SnapToGrid{};
+                const char* ExportSection = "SettingsUI/Draw/Whiteboard/ExportSection";
+                struct Node__SettingsUI__Draw__Whiteboard__ExportFormat
+                {
+                    const char* N = "SettingsUI/Draw/Whiteboard/ExportFormat/N";
+                    const char* E = "SettingsUI/Draw/Whiteboard/ExportFormat/E";
+                } ExportFormat{};
+                struct Node__SettingsUI__Draw__Whiteboard__ExportScale
+                {
+                    const char* N = "SettingsUI/Draw/Whiteboard/ExportScale/N";
+                    const char* E = "SettingsUI/Draw/Whiteboard/ExportScale/E";
+                } ExportScale{};
+                struct Node__SettingsUI__Draw__Whiteboard__AutoSave
+                {
+                    const char* N = "SettingsUI/Draw/Whiteboard/AutoSave/N";
+                    const char* E = "SettingsUI/Draw/Whiteboard/AutoSave/E";
+                } AutoSave{};
+                const char* ClassroomSection = "SettingsUI/Draw/Whiteboard/ClassroomSection";
+                struct Node__SettingsUI__Draw__Whiteboard__RollCallRoster
+                {
+                    const char* N = "SettingsUI/Draw/Whiteboard/RollCallRoster/N";
+                    const char* E = "SettingsUI/Draw/Whiteboard/RollCallRoster/E";
+                    const char* Hint = "SettingsUI/Draw/Whiteboard/RollCallRoster/Hint";
+                } RollCallRoster{};
+            } Whiteboard{};
         } Draw{};
         struct Node__SettingsUI__Position
         {

@@ -101,6 +101,49 @@
         "WhiteboardBlankLabel": "Blank",
         "WhiteboardDotsLabel": "Dots",
         "WhiteboardGridLabel": "Grid",
+        "WhiteboardRuledLabel": "Ruled",
+        "WhiteboardTianZiLabel": "TianZi",
+        "WhiteboardMiZiLabel": "MiZi",
+        "WhiteboardPinyinLabel": "Pinyin",
+        "WhiteboardEnglishLabel": "English",
+        "WhiteboardStaffLabel": "Staff",
+        "WhiteboardAxesLabel": "Axes",
+        "WhiteboardIsoLabel": "Iso",
+        "WhiteboardToolsLabel": "Tools",
+        "WhiteboardClassroomLabel": "Class",
+        "WhiteboardPagesLabel": "Pages",
+        "WhiteboardExportLabel": "Export",
+        "WhiteboardBgImageLabel": "Bg Image",
+        "WhiteboardClearBgLabel": "Clear Bg",
+        "WbToolSelectLabel": "Select",
+        "WbToolLassoLabel": "Lasso",
+        "WbToolImageLabel": "Image",
+        "WbToolTextLabel": "Text",
+        "WbToolStickyLabel": "Sticky",
+        "WbToolMindMapLabel": "MindMap",
+        "WbToolFunctionLabel": "Function",
+        "WbToolSolid3DLabel": "3D Solid",
+        "WbToolRulerLabel": "Ruler",
+        "WbToolSetSquareLabel": "Square",
+        "WbToolProtractorLabel": "Angle",
+        "WbToolCompassLabel": "Compass",
+        "WbToolSmartPenLabel": "SmartPen",
+        "WbToolShapeLabel": "Shapes",
+        "WbClassCurtainLabel": "Curtain",
+        "WbClassSpotlightLabel": "Spot",
+        "WbClassMagnifierLabel": "Zoom",
+        "WbClassScratchLabel": "Scratch",
+        "WbClassMiniBoardLabel": "Mini",
+        "WbClassTimerLabel": "Timer",
+        "WbClassRollCallLabel": "RollCall",
+        "WbClassDiceLabel": "Dice",
+        "WbClassLotLabel": "Lot",
+        "WbExportPdfLabel": "Export PDF",
+        "WbExportPngLabel": "Export PNG",
+        "WbExportJpgLabel": "Export JPG",
+        "WbExportBmpLabel": "Export BMP",
+        "WbSaveProjectLabel": "Save .inkb",
+        "WbOpenProjectLabel": "Open .inkb",
         "WhiteboardUnsavedLabel": "Some pages are not saved",
         "FreezeLabel": "Freeze",
         "CanvasDebugLabel": "Visual debug",
@@ -374,6 +417,7 @@
       "DrawEffects": "Drawing effects",
       "DrawInteraction": "Interaction and gestures",
       "DrawSave": "Saving",
+      "DrawWhiteboard": "Whiteboard",
       "OperationModeSection": "Operation mode",
       "IconArrangementSection": "Icon arrangement",
       "AnimationSection": "Animations",
@@ -1156,6 +1200,59 @@
           "N": "Contact-area assistance for the touch speed eraser",
           "E": "Keep the eraser slightly wider than the finger so that the finger does not obscure its cursor.",
           "Note": "Not recommended for large-screen devices."
+        }
+      },
+      "Whiteboard":
+      {
+        "ThemeSection": "Default Appearance",
+        "BgColor":
+        {
+          "N": "Default background color",
+          "E": "Background color used for new whiteboard pages."
+        },
+        "BgPattern":
+        {
+          "N": "Default background pattern",
+          "E": "Pattern overlay used on new whiteboard pages."
+        },
+        "ToolsSection": "Smart Assistance",
+        "SmartPen":
+        {
+          "N": "Smart pen shape recognition",
+          "E": "Automatically convert hand-drawn lines, arrows, and shapes after stroke end."
+        },
+        "Snap":
+        {
+          "N": "Smart snap guides",
+          "E": "Show alignment guides and snap when moving or resizing objects."
+        },
+        "SnapToGrid":
+        {
+          "N": "Snap to grid",
+          "E": "Snap objects to grid increments while smart snap is active."
+        },
+        "ExportSection": "Export & Project",
+        "ExportFormat":
+        {
+          "N": "Default export format",
+          "E": "Default file format for whiteboard export."
+        },
+        "ExportScale":
+        {
+          "N": "Default export scale",
+          "E": "Pixel resolution multiplier for exported images and PDF."
+        },
+        "AutoSave":
+        {
+          "N": "Auto-save project",
+          "E": "Automatically save the .inkb project file when switching pages or closing."
+        },
+        "ClassroomSection": "Classroom Tools",
+        "RollCallRoster":
+        {
+          "N": "Default roll-call roster",
+          "E": "Separate student names with commas or newlines.",
+          "Hint": "e.g., Alice, Bob, Charlie"
         }
       }
     },

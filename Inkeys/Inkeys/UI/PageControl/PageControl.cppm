@@ -917,7 +917,10 @@ export namespace Inkeys::UI::PageControl
 		if (side != 0) return current;
 		if (id == 5) return current ? 0 : 1;
 		if (id == 8 && current) return current == 2 ? 1 : 2;
-		if (id == 6 || id == 7) return 0;
+		if (id == 18 && current) return current == 3 ? 1 : 3;
+		if (id == 19 && current) return current == 4 ? 1 : 4;
+		if (id == 21 && current) return current == 5 ? 1 : 5;
+		if (id == 6 || id == 7 || id == 20) return 0;
 		return current;
 	}
 
@@ -1032,6 +1035,7 @@ export namespace Inkeys::UI::PageControl
 		std::function<void()> previousPage;
 		std::function<void()> nextPage;
 		std::function<void(std::uint32_t, int, std::uint64_t, int)> changeTheme;
+		std::function<void(std::uint32_t)> onProAction;
 	};
 
 

@@ -16,6 +16,7 @@
 #include <coroutine>
 #include <deque>
 #include <exception>
+#include "../Whiteboard/Whiteboard.Actions.h"
 #include "../Whiteboard/Whiteboard.Theme.h"
 #include "../../../IdtI18n.h"
 #include "../../../IdtI18nLocales.h"
@@ -1178,9 +1179,65 @@ namespace Inkeys::UI::PageControl
 				!content.whiteboard&&content.nextIsEndShow?I18nKey.UI.Bar.MainButtons.EndPresentationLabel:I18nKey.UI.Bar.MainButtons.WhiteboardNextLabel);
 			content.moreLabel=IW(I18nKey.UI.Bar.MainButtons.MoreLabel);
 			content.unsavedLabel=IW(I18nKey.UI.Bar.MainButtons.WhiteboardUnsavedLabel);
-			content.actionLabels={IW(I18nKey.UI.Bar.MainButtons.CloseWhiteboardLabel),IW(I18nKey.UI.Bar.MainButtons.MinimizeWhiteboardLabel),IW(I18nKey.UI.Bar.MainButtons.WhiteboardThemeLabel)};
-			content.patternLabels={IW(I18nKey.UI.Bar.MainButtons.WhiteboardBlankLabel),IW(I18nKey.UI.Bar.MainButtons.WhiteboardDotsLabel),IW(I18nKey.UI.Bar.MainButtons.WhiteboardGridLabel)};
+			content.actionLabels={
+				IW(I18nKey.UI.Bar.MainButtons.CloseWhiteboardLabel),
+				IW(I18nKey.UI.Bar.MainButtons.MinimizeWhiteboardLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WhiteboardThemeLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WhiteboardToolsLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WhiteboardClassroomLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WhiteboardPagesLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WhiteboardExportLabel)};
+			content.patternLabels={
+				IW(I18nKey.UI.Bar.MainButtons.WhiteboardBlankLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WhiteboardDotsLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WhiteboardGridLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WhiteboardRuledLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WhiteboardTianZiLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WhiteboardMiZiLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WhiteboardPinyinLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WhiteboardEnglishLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WhiteboardStaffLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WhiteboardAxesLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WhiteboardIsoLabel)};
 			content.sectionLabels={IW(I18nKey.UI.Bar.MainButtons.WhiteboardBackgroundColorLabel),IW(I18nKey.UI.Bar.MainButtons.WhiteboardBackgroundStyleLabel)};
+			content.bgImageLabel=IW(I18nKey.UI.Bar.MainButtons.WhiteboardBgImageLabel);
+			content.clearBgLabel=IW(I18nKey.UI.Bar.MainButtons.WhiteboardClearBgLabel);
+			content.toolLabels={
+				IW(I18nKey.UI.Bar.MainButtons.WbToolSelectLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbToolLassoLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbToolImageLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbToolTextLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbToolStickyLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbToolMindMapLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbToolFunctionLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbToolSolid3DLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbToolRulerLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbToolSetSquareLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbToolProtractorLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbToolCompassLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbToolSmartPenLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbToolShapeLabel)};
+			content.classroomLabels={
+				IW(I18nKey.UI.Bar.MainButtons.WbClassCurtainLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbClassSpotlightLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbClassMagnifierLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbClassScratchLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbClassMiniBoardLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbClassTimerLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbClassRollCallLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbClassDiceLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbClassLotLabel)};
+			content.exportLabels={
+				IW(I18nKey.UI.Bar.MainButtons.WbExportPdfLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbExportPngLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbExportJpgLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbExportBmpLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbSaveProjectLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WbOpenProjectLabel)};
+			content.subPanelHeadings={
+				IW(I18nKey.UI.Bar.MainButtons.WhiteboardToolsLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WhiteboardClassroomLabel),
+				IW(I18nKey.UI.Bar.MainButtons.WhiteboardExportLabel)};
 			content.backgroundRgb=whiteboard.backgroundRgb;content.pattern=whiteboard.pattern;
 			if (!content.whiteboard)
 			{
@@ -4198,23 +4255,54 @@ namespace Inkeys::UI::PageControl
 			return;
 		}
 		if (side != 0) return;
-		if (button == MoreWidget || (button == 8 && state.menu))
+		if (button == MoreWidget || ((button == 8 || button == 18 || button == 19 || button == 21) && state.menu))
 		{
 			state.menu = ResolveHostedPageMenu(side, button, state.menu);
 			++impl_->revision;
 		}
-		else if (state.menu && (button == 6 || button == 7))
+		else if (state.menu && (button == 6 || button == 7 || button == 20))
 		{
 			state.menu = ResolveHostedPageMenu(side, button, state.menu);
 			++impl_->revision;
 			if (button == 6) NotifyWhiteboardWindowCloseRequested();
-			else NotifyWhiteboardWindowViewRequested(true);
+			else if (button == 7) NotifyWhiteboardWindowViewRequested(true);
+			else if (callbacks.onProAction) callbacks.onProAction(static_cast<std::uint32_t>(Inkeys::WbNativeAction::TogglePageDrawer));
 		}
-		else if (state.menu == 2 && button >= 9 && button <= 17 && callbacks.changeTheme)
+		else if (state.menu == 2 && ((button >= 9 && button <= 17) || (button >= 22 && button <= 29)) && callbacks.changeTheme)
 		{
-			const auto rgb = button < 15 ? WhiteboardVisual::ThemeColors[button - 9] : state.backgroundRgb;
-			const int pattern = button < 15 ? state.pattern : static_cast<int>(button - 15);
+			const auto rgb = (button >= 9 && button < 15) ? WhiteboardVisual::ThemeColors[button - 9] : state.backgroundRgb;
+			const int pattern = (button >= 9 && button < 15) ? state.pattern
+				: (button >= 15 && button <= 17) ? static_cast<int>(button - 15)
+				: static_cast<int>(button - 19);
 			callbacks.changeTheme(rgb, pattern, state.generation, state.currentPage);
+		}
+		else if (state.menu == 2 && button == 30)
+		{
+			state.menu = 0;
+			++impl_->revision;
+			if (callbacks.onProAction) callbacks.onProAction(static_cast<std::uint32_t>(Inkeys::WbNativeAction::PickBgImage));
+		}
+		else if (state.menu == 2 && button == 31)
+		{
+			if (callbacks.onProAction) callbacks.onProAction(static_cast<std::uint32_t>(Inkeys::WbNativeAction::ClearBgImage));
+		}
+		else if (state.menu == 3 && button >= 32 && button <= 45)
+		{
+			state.menu = 0;
+			++impl_->revision;
+			if (callbacks.onProAction) callbacks.onProAction(static_cast<std::uint32_t>(Inkeys::WbNativeAction::Select) + (button - 32));
+		}
+		else if (state.menu == 4 && button >= 46 && button <= 54)
+		{
+			state.menu = 0;
+			++impl_->revision;
+			if (callbacks.onProAction) callbacks.onProAction(static_cast<std::uint32_t>(Inkeys::WbNativeAction::Curtain) + (button - 46));
+		}
+		else if (state.menu == 5 && button >= 55 && button <= 60)
+		{
+			state.menu = 0;
+			++impl_->revision;
+			if (callbacks.onProAction) callbacks.onProAction(static_cast<std::uint32_t>(Inkeys::WbNativeAction::ExportPdf) + (button - 55));
 		}
 	}
 
@@ -4730,22 +4818,22 @@ Check(loading.loadState==Inkeys::UI::Bar::BarPageLoadState::Loading&&loading.sta
 							if(pixel[0]>120&&pixel[1]>120&&pixel[2]>120)++labelInk;}
 					Check(labelInk>3,"PPT arrows and page totals draw ink in the standard two by two label slot");
 				}
-				if(menu==2){const auto* white=Pixel(360,-181);Check(white[0]>230&&white[1]>230&&white[2]>230,"theme white square is filled");
+				if(menu==2){const auto* white=Pixel(360,-372);Check(white[0]>230&&white[1]>230&&white[2]>230,"theme white square is filled");
 					for(std::size_t color=0;color<WhiteboardVisual::ThemeColors.size();++color){
-						const auto rgb=WhiteboardVisual::ThemeColors[color];const auto* swatch=Pixel(358+static_cast<double>(color%3)*75,-258+static_cast<double>(color/3)*75);
+						const auto rgb=WhiteboardVisual::ThemeColors[color];const auto* swatch=Pixel(358+static_cast<double>(color%3)*75,-449+static_cast<double>(color/3)*75);
 						Check(std::abs(int(swatch[2])-int((rgb>>16)&255))<3&&std::abs(int(swatch[1])-int((rgb>>8)&255))<3
 							&&std::abs(int(swatch[0])-int(rgb&255))<3,"all six rendered swatches match the shared click palette in row order");
 					}
-					for(const double y:{-69.0,-45.0,-21.0})for(const double x:{436.0,460.0,484.0}){
+					for(const double y:{-274.0,-250.0,-226.0})for(const double x:{436.0,460.0,484.0}){
 						const auto* dot=Pixel(x,y);Check(dot[1]>70,"full button preview contains its centered three by three dots, including the label row");
 					}
-					for(const double y:{-69.0,-45.0,-21.0}){
+					for(const double y:{-274.0,-250.0,-226.0}){
 						const auto* line=Pixel(505,y);Check(line[1]>70,"grid horizontal lines span the full preview width behind the label row");
 						for(const double x:{511.0,535.0,559.0})Check(Pixel(x,y)[1]>70,"grid preview has nine centered intersections");
 					}
-					const auto* a=Pixel(436,-45);const auto* b=Pixel(484,-45);Check(std::abs(int(a[2])-int(b[2]))<3,"dot texture is symmetric about content center");
-						const auto* green=Pixel(377,-231);Check(green[1]>160&&green[2]<60,"selection uses the original green SVG at double swatch size");
-						const auto* fill=Pixel(356,-260);Check(std::abs(int(fill[2])-18)<3&&std::abs(int(fill[1])-59)<3,"selected swatch has no extra outer highlight");
+					const auto* a=Pixel(436,-250);const auto* b=Pixel(484,-250);Check(std::abs(int(a[2])-int(b[2]))<3,"dot texture is symmetric about content center");
+						const auto* green=Pixel(377,-422);Check(green[1]>160&&green[2]<60,"selection uses the original green SVG at double swatch size");
+						const auto* fill=Pixel(356,-451);Check(std::abs(int(fill[2])-18)<3&&std::abs(int(fill[1])-59)<3,"selected swatch has no extra outer highlight");
 				}
 			}
 			Check(mapped.bits[3]==0,"presentation margin remains transparent");cpu->Unmap();

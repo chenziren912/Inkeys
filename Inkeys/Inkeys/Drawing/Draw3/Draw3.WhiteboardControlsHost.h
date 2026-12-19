@@ -2,6 +2,7 @@
 
 #include "Draw3.PresentationLayers.h"
 #include <d2d1_1.h>
+#include <shellapi.h>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -32,6 +33,15 @@ namespace Inkeys::Drawing::Draw3
 			std::uint32_t rgb, int pattern, bool unsaved, std::uint64_t generation) const;
 		void Prepare(Layers::PresentationLayer&, SIZE client, double dpiScale, int currentPage, int totalPage,
 			bool switching, std::uint32_t rgb, int pattern, bool unsaved, std::uint64_t generation, double nowMs, POINT clientOrigin = {});
+		void SetOwnerWindow(HWND hwnd) noexcept;
+		void PrepareWhiteboardPro(Layers::PresentationLayer&, SIZE client, double panX, double panY, double nowMs);
+		HRESULT PaintWhiteboardPro(ID2D1DeviceContext*, std::uint64_t generation);
+		void AcceptWhiteboardPro(Layers::PresentationLayer&);
+		bool HasWhiteboardProOverlay() const noexcept;
+		bool NeedsWhiteboardProFrames() const noexcept;
+		bool OnWhiteboardProWheel(POINT client, int delta);
+		bool OnWhiteboardProKeyDown(WPARAM vk, bool ctrl, bool shift, bool alt);
+		bool OnWhiteboardProDropFiles(HDROP hDrop);
 		bool BeginBatch(Layers::PresentationLayer&, WhiteboardControlsTestProbe* probe = nullptr);
 		void CopyAppearanceForTest(WhiteboardControlsTestProbe&) const;
 		HRESULT Paint(std::size_t index, ID2D1DeviceContext*, std::uint64_t generation);

@@ -431,6 +431,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
 	<ClInclude Include="Inkeys\UI\Whiteboard\Whiteboard.Theme.h" />
+	<ClInclude Include="Inkeys\UI\Whiteboard\Whiteboard.Actions.h" />
 	<ClInclude Include="Inkeys\Drawing\Draw3\Draw3.WhiteboardModel.h" />
 	<ClInclude Include="Inkeys\Drawing\Draw3\Draw3.WhiteboardPattern.h" />
 	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Types.h" />
@@ -441,9 +442,8 @@
 	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Classroom.h" />
 	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.PdfWriter.h" />
 	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Export.h" />
-	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Patterns.h" />
-	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Renderer.h" />
-	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.OverlayHost.h" />
+	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.NativeTheme.h" />
+	<ClInclude Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.NativeSurface.h" />
 	<ClInclude Include="Inkeys\UI\Freeze\Freeze.MagnifierCoordinator.h" />
 	<ClInclude Include="Inkeys\Graphics\Surface.Core.hpp" />
 	<ClInclude Include="Inkeys\Graphics\Surface.hpp" />
@@ -1379,9 +1379,7 @@
     <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Classroom.cpp" />
     <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.PdfWriter.cpp" />
     <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Export.cpp" />
-    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Patterns.cpp" />
-    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.Renderer.cpp" />
-    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.OverlayHost.cpp" />
+    <ClCompile Include="Inkeys\Drawing\Draw3\WhiteboardPro\WhiteboardPro.NativeSurface.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Inkeys.rc" />
@@ -1559,6 +1557,34 @@
     <None Include="PluginBootstrap\Bootstrap.cs" />
     <None Include="src\UI\barFreeze.svg" />
     <None Include="src\UI\barWhiteboard.svg" />
+    <None Include="src\UI\barWbTools.svg" />
+    <None Include="src\UI\barWbClassroom.svg" />
+    <None Include="src\UI\barWbPages.svg" />
+    <None Include="src\UI\barWbExport.svg" />
+    <None Include="src\UI\barWbBgImage.svg" />
+    <None Include="src\UI\barWbLasso.svg" />
+    <None Include="src\UI\barWbImage.svg" />
+    <None Include="src\UI\barWbText.svg" />
+    <None Include="src\UI\barWbSticky.svg" />
+    <None Include="src\UI\barWbMindMap.svg" />
+    <None Include="src\UI\barWbRuler.svg" />
+    <None Include="src\UI\barWbSetSquare.svg" />
+    <None Include="src\UI\barWbProtractor.svg" />
+    <None Include="src\UI\barWbCompass.svg" />
+    <None Include="src\UI\barWbSmartPen.svg" />
+    <None Include="src\UI\barWbCurtain.svg" />
+    <None Include="src\UI\barWbSpotlight.svg" />
+    <None Include="src\UI\barWbMagnifier.svg" />
+    <None Include="src\UI\barWbScratch.svg" />
+    <None Include="src\UI\barWbMiniBoard.svg" />
+    <None Include="src\UI\barWbTimer.svg" />
+    <None Include="src\UI\barWbRollCall.svg" />
+    <None Include="src\UI\barWbDice.svg" />
+    <None Include="src\UI\barWbLot.svg" />
+    <None Include="src\UI\barWbExportPdf.svg" />
+    <None Include="src\UI\barWbExportImg.svg" />
+    <None Include="src\UI\barWbSaveProject.svg" />
+    <None Include="src\UI\barWbOpenProject.svg" />
     <None Include="src\UI\barMenu.svg" />
     <None Include="src\UI\barGeometry.svg" />
     <None Include="src\UI\barHighlighter1.svg" />
