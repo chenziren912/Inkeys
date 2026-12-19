@@ -134,8 +134,8 @@ namespace Inkeys::Drawing::Draw3
 #endif
 
 wstring buildTime = __DATE__ L" " __TIME__;		// 构建时间
-wstring editionVersion = L"3.0.0-dev.14163";	// 程序发布版本
-wstring editionDate = L"3.0.0-20261109a";		// 程序发布日期
+wstring editionVersion = L"3.0.0-wbpro.3";		// 程序发布版本
+wstring editionDate = L"3.0.0-20261219.0003";	// 程序发布日期
 
 wstring userId;									// 用户GUID
 wstring globalPath;								// 程序当前路径
@@ -4019,7 +4019,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPWSTR lpC
 #endif
 	// 自动更新初始化
 	{
-	#ifdef IDT_RELEASE
+	#if defined(IDT_RELEASE) || defined(INKEYS_ENABLE_FORK_AUTO_UPDATE)
 		if (!isolatedStartupFailure) thread(AutomaticUpdate).detach();
 	#endif
 	}

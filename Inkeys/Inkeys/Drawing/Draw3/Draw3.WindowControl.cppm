@@ -12,6 +12,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <vector>
 #include "Draw3.TouchpadNavigation.h"
 #include "Draw3.RtsStartup.h"
@@ -141,6 +142,19 @@ export namespace Inkeys::Drawing::Draw3
 	}
 
 	// 适配外部窗口消息、系统光标和跨线程瞬态光标请求。
+	struct WhiteboardProWindowEvent
+	{
+		enum class Kind : uint8_t { KeyDown, Wheel, DropFiles };
+		Kind kind = Kind::KeyDown;
+		WPARAM vk = 0;
+		bool ctrl = false;
+		bool shift = false;
+		bool alt = false;
+		POINT client{};
+		int wheelDelta = 0;
+		std::vector<std::wstring> droppedFiles;
+	};
+
 	class WindowController : public DrawingCursorEventSink
 	{
 	public:
@@ -274,6 +288,7 @@ export namespace Inkeys::Drawing::Draw3
 			const draw3::shapes::ShapeStyle& shapeStyle = {}) noexcept;
 		ProductVisualStyle ProductVisualStyleSnapshot() const noexcept;
 		void EnqueueCanvasCommand(CanvasCommand command);
+		void DrainWhiteboardProEvents(std::vector<WhiteboardProWindowEvent>& out) noexcept;
 		// 单个预留终态槽不分配；占用时调用者保留 payload，消费后唤醒继续交付。
 		// 槽空时移动回执，槽满时由 Host 留待下次唤醒。
 		bool TryEnqueueDesktopCompletion(std::optional<DesktopInkCompletion>& completion) noexcept;
@@ -613,5 +628,7 @@ export namespace Inkeys::Drawing::Draw3
 		std::atomic<uint32_t> suppressedPenPointerId_ = 0;
 		bool trackingMouseLeave_ = false;
 		std::atomic<uint64_t> mouseCanvasExitRevision_ = 0;
+		mutable std::mutex whiteboardProEventMutex_;
+		std::vector<WhiteboardProWindowEvent> whiteboardProEvents_;
 	};
 }

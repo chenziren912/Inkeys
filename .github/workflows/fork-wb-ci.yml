@@ -52,7 +52,7 @@ jobs:
             @{
               Name = "wb_pro_export_tests"
               Sources = "`"InkeysHeadlessTests\wb_pro_export_tests.cpp`" `"$srcDir\WhiteboardPro.Document.cpp`" `"$srcDir\WhiteboardPro.Serialize.cpp`" `"$srcDir\WhiteboardPro.PdfWriter.cpp`" `"$srcDir\WhiteboardPro.Export.cpp`" `"$srcDir\WhiteboardPro.SubjectTools.cpp`" `"$srcDir\WhiteboardPro.Classroom.cpp`""
-              Libs = "windowscodecs.lib ole32.lib oleaut32.lib gdi32.lib user32.lib uuid.lib"
+              Libs = "windowscodecs.lib ole32.lib oleaut32.lib gdi32.lib user32.lib shell32.lib uuid.lib"
             }
           )
 
@@ -510,3 +510,101 @@ jobs:
             Build/x64/Release/Inkeys.pdb
           if-no-files-found: error
           overwrite: true
+
+  publish-release:
+    name: Publish GitHub Release & version.json
+    needs: [wb-pro-standalone-tests, headless-tests, build-inkeys]
+    if: github.ref == 'refs/heads/feat/advanced-whiteboard' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: windows-2025
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Download Inkeys-x64-WhiteboardPro artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: Inkeys-x64-WhiteboardPro
+          path: dist
+
+      - name: Package zip, generate version.json, and publish latest release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $mainCpp = Get-Content 'Inkeys\IdtMain.cpp' -Raw
+          $dateMatch = [regex]::Match($mainCpp, '(?m)^wstring editionDate = L"([^"]+)";')
+          $verMatch = [regex]::Match($mainCpp, '(?m)^wstring editionVersion = L"([^"]+)";')
+          if (-not $dateMatch.Success -or -not $verMatch.Success) {
+            throw "Failed to parse editionDate / editionVersion from Inkeys\IdtMain.cpp"
+          }
+          $tag = $dateMatch.Groups[1].Value
+          $displayVer = $verMatch.Groups[1].Value
+
+          $existing = & gh release view $tag --repo $env:REPO --json tagName 2>$null
+          if ($LASTEXITCODE -eq 0 -and $existing) {
+            Write-Host "Release $tag already exists; skipping duplicate publish."
+            exit 0
+          }
+
+          $exe = 'dist\Inkeys.exe'
+          $zip = 'dist\Inkeys-WhiteboardPro-Native-x64.zip'
+          Compress-Archive -Path $exe -DestinationPath $zip -CompressionLevel Optimal -Force
+
+          $md5 = (Get-FileHash -Path $exe -Algorithm MD5).Hash.ToLowerInvariant()
+          $sha256 = (Get-FileHash -Path $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $zipSha256 = (Get-FileHash -Path $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $zipSize = [int64](Get-Item -LiteralPath $zip).Length
+          $downloadUrl = "https://github.com/$env:REPO/releases/download/$tag/Inkeys-WhiteboardPro-Native-x64.zip"
+
+          $manifest = [ordered]@{
+            LTS = [ordered]@{
+              edition_date = $tag
+              edition_code = 'wbpro'
+              explain = "Inkeys 原生白板增强版 ($displayVer)"
+              representation = 'Inkeys.exe'
+              hash = [ordered]@{
+                'md5 64' = $md5
+                'sha256 64' = $sha256
+              }
+              path64 = @($downloadUrl)
+              size = [ordered]@{
+                file64 = $zipSize
+              }
+            }
+          }
+          $manifestJson = $manifest | ConvertTo-Json -Depth 6
+          [System.IO.File]::WriteAllText((Join-Path $PWD 'dist\version.json'), $manifestJson, [System.Text.UTF8Encoding]::new($false))
+
+          $sums = "$zipSha256  Inkeys-WhiteboardPro-Native-x64.zip`n$sha256  Inkeys.exe`n"
+          [System.IO.File]::WriteAllText((Join-Path $PWD 'dist\SHA256SUMS.txt'), $sums, [System.Text.UTF8Encoding]::new($false))
+
+          $notes = @"
+          ## Inkeys 原生白板增强版 ``$displayVer`` (``$tag``)
+
+          - **自动更新**：已接入原生 ``AutomaticUpdate`` 模块（仅 HTTPS + 严格 TLS 校验 + MD5/SHA256 双校验），通过本仓库 Releases ``latest/download/version.json`` 检查更新；可在 **设置 → 软件版本 → 更新偏好** 开关静默自动更新或手动检查更新。
+          - **CI Run**：$env:RUN_URL（提交 ``$env:COMMIT_SHA``）
+          - **SHA256**：
+            - ``Inkeys-WhiteboardPro-Native-x64.zip``：``$zipSha256``
+            - ``Inkeys.exe``：``$sha256``
+
+          ### 已知说明
+          - 本构建仍依赖 CI 临时生成的 ``InkeysPluginSDK/include/inkeys/plugin/abi.h`` 兼容垫片（未提交到仓库，默认 ``PlugIn.ThirdParty.Enable=false``）；请勿用于加载真实第三方插件。
+          - 未签名 CI 构建，首次运行若遇 SmartScreen 提示请选择“更多信息 → 仍要运行”。
+          "@
+          [System.IO.File]::WriteAllText((Join-Path $PWD 'dist\release_notes.md'), $notes, [System.Text.UTF8Encoding]::new($false))
+
+          gh release create $tag `
+            $zip `
+            'dist\version.json' `
+            'dist\SHA256SUMS.txt' `
+            --repo $env:REPO `
+            --target $env:COMMIT_SHA `
+            --title "Inkeys WhiteboardPro Native $displayVer ($tag)" `
+            --notes-file 'dist\release_notes.md' `
+            --latest

@@ -1556,6 +1556,25 @@ namespace Inkeys::WhiteboardPro
 	{
 		(void)alt;
 		if (inlineEditHwnd_) return false;
+		// Always allow Ctrl+V inside the native whiteboard even on a fresh blank page.
+		if (ctrl && vk == 'V')
+		{
+			WbDecodedImage img;
+			if (LoadImageFromClipboard(ownerHwnd_, img) && img.buffer.IsValid())
+			{
+				InsertDecodedImage(img, "Clipboard Image", false);
+				ShowToast("\u5df2\u7c98\u8d34\u56fe\u7247", 1.2);
+				return true;
+			}
+			if (interaction_.HasClipboard())
+			{
+				interaction_.PasteClipboard(store_);
+				passiveTool_ = PassiveTool::Select;
+				MarkDirty();
+				return true;
+			}
+			return false;
+		}
 		if (!HasActiveOverlayOrTool()) return false;
 
 		if (ctrl)
@@ -1671,43 +1690,52 @@ namespace Inkeys::WhiteboardPro
 		return false;
 	}
 
+	bool NativeSurface::OnDropFilePaths(POINT client, const std::vector<std::wstring>& paths)
+	{
+		bool handled = false;
+		for (std::size_t i = 0; i < paths.size(); ++i)
+		{
+			const std::filesystem::path p(paths[i]);
+			const std::wstring ext = ToLowerExt(p);
+			if (ext == L".inkb")
+			{
+				WbDocument doc;
+				if (LoadFromFile(p, doc))
+				{
+					store_.ReplaceDocument(std::move(doc), true);
+					currentFilePath_ = p;
+					interaction_.ClearSelection();
+					ShowToast("\u5df2\u6253\u5f00\u5de5\u7a0b", 1.5);
+					handled = true;
+				}
+			}
+			else if (IsSupportedImageExt(p))
+			{
+				const float off = static_cast<float>(i) * 24.0f;
+				handled |= InsertImageFromFile(p, false, { static_cast<float>(client.x) + off, static_cast<float>(client.y) + off });
+			}
+		}
+		if (handled) MarkDirty();
+		return handled;
+	}
+
 	bool NativeSurface::OnDropFiles(HDROP hDrop)
 	{
 		if (!hDrop) return false;
 		POINT pt{};
 		DragQueryPoint(hDrop, &pt);
 		const UINT count = DragQueryFileW(hDrop, 0xFFFFFFFFu, nullptr, 0);
-		bool handled = false;
+		std::vector<std::wstring> paths;
+		paths.reserve(count);
 		for (UINT i = 0; i < count; ++i)
 		{
 			const UINT len = DragQueryFileW(hDrop, i, nullptr, 0);
 			std::wstring pathBuf(static_cast<std::size_t>(len), L'\0');
 			if (DragQueryFileW(hDrop, i, pathBuf.data(), len + 1) > 0)
-			{
-				const std::filesystem::path p(pathBuf);
-				const std::wstring ext = ToLowerExt(p);
-				if (ext == L".inkb")
-				{
-					WbDocument doc;
-					if (LoadFromFile(p, doc))
-					{
-						store_.ReplaceDocument(std::move(doc), true);
-						currentFilePath_ = p;
-						interaction_.ClearSelection();
-						ShowToast("\u5df2\u6253\u5f00\u5de5\u7a0b", 1.5);
-						handled = true;
-					}
-				}
-				else if (IsSupportedImageExt(p))
-				{
-					const float off = static_cast<float>(i) * 24.0f;
-					handled |= InsertImageFromFile(p, false, { static_cast<float>(pt.x) + off, static_cast<float>(pt.y) + off });
-				}
-			}
+				paths.push_back(std::move(pathBuf));
 		}
 		DragFinish(hDrop);
-		if (handled) MarkDirty();
-		return handled;
+		return OnDropFilePaths(pt, paths);
 	}
 
 	void NativeSurface::ExecuteSubStripCommand(int cmd)

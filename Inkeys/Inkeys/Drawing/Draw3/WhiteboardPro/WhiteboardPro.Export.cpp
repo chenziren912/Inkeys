@@ -18,7 +18,9 @@
 #ifdef _WIN32
 #include <objbase.h>
 #include <ole2.h>
+#include <shellapi.h>
 #include <wincodec.h>
+#pragma comment(lib, "shell32.lib")
 #endif
 
 namespace Inkeys::WhiteboardPro {
@@ -2608,7 +2610,9 @@ bool CopyImageToClipboard(HWND hwnd, const WbPixelBuffer& buf, WbColor bgColor) 
 
 bool LoadImageFromClipboard(HWND hwnd, WbDecodedImage& outImage) {
     outImage = {};
-    if (!OpenClipboard(hwnd)) return false;
+    if (!OpenClipboard(hwnd)) {
+        if (!hwnd || !OpenClipboard(nullptr)) return false;
+    }
 
     bool loaded = false;
 
@@ -2680,6 +2684,25 @@ bool LoadImageFromClipboard(HWND hwnd, WbDecodedImage& outImage) {
                     loaded = outImage.buffer.IsValid();
                 }
                 ReleaseDC(hwnd, hdc);
+            }
+        }
+    }
+
+    // 5. CF_HDROP (image file copied in Explorer via Ctrl+C; clipboard owns HDROP, never DragFinish).
+    if (!loaded && IsClipboardFormatAvailable(CF_HDROP)) {
+        auto hDrop = static_cast<HDROP>(GetClipboardData(CF_HDROP));
+        if (hDrop) {
+            const UINT count = DragQueryFileW(hDrop, 0xFFFFFFFFu, nullptr, 0);
+            for (UINT i = 0; i < count && !loaded; ++i) {
+                const UINT len = DragQueryFileW(hDrop, i, nullptr, 0);
+                if (len == 0u || len > 32767u) continue;
+                std::wstring pathBuf(static_cast<std::size_t>(len), L'\0');
+                if (DragQueryFileW(hDrop, i, pathBuf.data(), len + 1u) > 0u) {
+                    if (DecodeImageWicFromFile(std::filesystem::path(pathBuf), outImage) &&
+                        outImage.buffer.IsValid()) {
+                        loaded = true;
+                    }
+                }
             }
         }
     }

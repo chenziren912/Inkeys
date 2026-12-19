@@ -7,6 +7,7 @@
 #include "Draw3.DiagnosticOutput.h"
 #include <windows.h>
 #include <windowsx.h>
+#include <shellapi.h>
 #include <dwmapi.h>
 #include <directmanipulation.h>
 #include <dbt.h>
@@ -2250,6 +2251,18 @@ namespace Inkeys::Drawing::Draw3
 		QueueCanvasCommand(command);
 	}
 
+	void WindowController::DrainWhiteboardProEvents(std::vector<WhiteboardProWindowEvent>& out) noexcept
+	{
+		out.clear();
+		try
+		{
+			std::scoped_lock lock(whiteboardProEventMutex_);
+			if (!whiteboardProEvents_.empty())
+				out.swap(whiteboardProEvents_);
+		}
+		catch (...) {}
+	}
+
 	bool WindowController::TryEnqueueDesktopCompletion(
 		std::optional<DesktopInkCompletion>& completion) noexcept
 	{
@@ -4365,6 +4378,81 @@ namespace Inkeys::Drawing::Draw3
 			break;
 		}
 
+		case WM_KEYDOWN:
+		case WM_SYSKEYDOWN:
+		{
+			const bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+			const bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+			const bool alt = (GetKeyState(VK_MENU) & 0x8000) != 0;
+			const bool interested = (ctrl && (wParam == 'V' || wParam == 'C' || wParam == 'X' ||
+				wParam == 'A' || wParam == 'D' || wParam == 'G' || wParam == 'Z' || wParam == 'Y')) ||
+				wParam == VK_DELETE || wParam == VK_BACK || wParam == VK_ESCAPE ||
+				wParam == VK_LEFT || wParam == VK_RIGHT || wParam == VK_UP || wParam == VK_DOWN ||
+				wParam == VK_RETURN || wParam == VK_ADD || wParam == VK_SUBTRACT ||
+				wParam == VK_OEM_PLUS || wParam == VK_OEM_MINUS;
+			if (interested)
+			{
+				WhiteboardProWindowEvent ev;
+				ev.kind = WhiteboardProWindowEvent::Kind::KeyDown;
+				ev.vk = wParam;
+				ev.ctrl = ctrl;
+				ev.shift = shift;
+				ev.alt = alt;
+				try
+				{
+					std::scoped_lock lock(whiteboardProEventMutex_);
+					if (whiteboardProEvents_.size() < 64)
+						whiteboardProEvents_.push_back(std::move(ev));
+				}
+				catch (...) {}
+				RequestControlWake();
+			}
+			break;
+		}
+
+		case WM_DROPFILES:
+		{
+			const auto hDrop = reinterpret_cast<HDROP>(wParam);
+			if (hDrop)
+			{
+				POINT pt{};
+				DragQueryPoint(hDrop, &pt);
+				const UINT count = DragQueryFileW(hDrop, 0xFFFFFFFFu, nullptr, 0);
+				std::vector<std::wstring> paths;
+				try
+				{
+					paths.reserve(count);
+					for (UINT i = 0; i < count; ++i)
+					{
+						const UINT len = DragQueryFileW(hDrop, i, nullptr, 0);
+						if (len == 0u || len > 32767u) continue;
+						std::wstring pathBuf(static_cast<std::size_t>(len), L'\0');
+						if (DragQueryFileW(hDrop, i, pathBuf.data(), len + 1u) > 0u)
+							paths.push_back(std::move(pathBuf));
+					}
+				}
+				catch (...) { paths.clear(); }
+				DragFinish(hDrop);
+				if (!paths.empty())
+				{
+					WhiteboardProWindowEvent ev;
+					ev.kind = WhiteboardProWindowEvent::Kind::DropFiles;
+					ev.client = pt;
+					ev.droppedFiles = std::move(paths);
+					try
+					{
+						std::scoped_lock lock(whiteboardProEventMutex_);
+						if (whiteboardProEvents_.size() < 64)
+							whiteboardProEvents_.push_back(std::move(ev));
+					}
+					catch (...) {}
+					RequestControlWake();
+				}
+				return 0;
+			}
+			break;
+		}
+
 		case WM_MOUSEWHEEL:
 		{
 			const uint32_t messageTick = static_cast<uint32_t>(GetMessageTime());
@@ -4392,6 +4480,20 @@ namespace Inkeys::Drawing::Draw3
 					realMouseTakeoverDuringTouchPan_.store(true, std::memory_order_release);
 				SetTouchCursorSuppressed(false);
 				SetDrawingCursorOwner(DrawingCursorPointerAuthority::Mouse);
+				POINT wheelPt{ GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+				ScreenToClient(window, &wheelPt);
+				WhiteboardProWindowEvent ev;
+				ev.kind = WhiteboardProWindowEvent::Kind::Wheel;
+				ev.client = wheelPt;
+				ev.wheelDelta = GET_WHEEL_DELTA_WPARAM(wParam);
+				try
+				{
+					std::scoped_lock lock(whiteboardProEventMutex_);
+					if (whiteboardProEvents_.size() < 64)
+						whiteboardProEvents_.push_back(std::move(ev));
+				}
+				catch (...) {}
+				RequestControlWake();
 			}
 			if (CursorDiagnosticsEnabled())
 				RecordCursorDiagnostic("mouse-wheel event=%llu accepted=%u source=%u promoted=%u tick=%u barrier=%u owner=%u suppressed=%u",

@@ -3,6 +3,7 @@
 #endif
 
 #include "Draw3.WhiteboardControlsHost.h"
+#include <shellapi.h>
 #include "WhiteboardPro/WhiteboardPro.NativeSurface.h"
 #include "Draw3.DiagnosticOutput.h"
 #include "Draw3.HapticDiagnostics.h"
@@ -1028,6 +1029,8 @@ namespace Inkeys::Drawing::Draw3
 
 	void WhiteboardControlsHost::SetOwnerWindow(HWND hwnd) noexcept
 	{
+		if (hwnd && state_->ownerHwnd != hwnd)
+			DragAcceptFiles(hwnd, TRUE);
 		state_->ownerHwnd = hwnd;
 		state_->nativeSurface.SetOwnerWindow(hwnd);
 	}
@@ -1122,6 +1125,14 @@ namespace Inkeys::Drawing::Draw3
 	bool WhiteboardControlsHost::OnWhiteboardProDropFiles(HDROP hDrop)
 	{
 		if (state_->frozen || !state_->nativeSurface.OnDropFiles(hDrop)) return false;
+		state_->proDirty = true;
+		if (state_->wake) state_->wake();
+		return true;
+	}
+
+	bool WhiteboardControlsHost::OnWhiteboardProDropFilePaths(POINT client, const std::vector<std::wstring>& paths)
+	{
+		if (state_->frozen || !state_->nativeSurface.OnDropFilePaths(client, paths)) return false;
 		state_->proDirty = true;
 		if (state_->wake) state_->wake();
 		return true;

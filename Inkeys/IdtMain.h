@@ -18,6 +18,7 @@
 #pragma once
 
 // #define IDT_RELEASE
+#define INKEYS_ENABLE_FORK_AUTO_UPDATE
 // #pragma comment( linker, "/subsystem:windows /entry:mainCRTStartup" )
 
 // 智绘教最低兼容 Windows 7 sp0

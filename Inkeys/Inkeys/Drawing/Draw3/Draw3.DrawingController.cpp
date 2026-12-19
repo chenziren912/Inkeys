@@ -36331,7 +36331,12 @@ namespace Inkeys::Drawing::Draw3
 				}
 			};
 			const auto stageControls = [&](double nowMs) {
-				if (!boardControls) return;
+				std::vector<WhiteboardProWindowEvent> proWindowEvents;
+				if (!boardControls)
+				{
+					window_.DrainWhiteboardProEvents(proWindowEvents);
+					return;
+				}
 				const auto stallStage = loopStallScope(LoopStall::Section::LayerStage);
 				if (controlsParked)
 				{
@@ -36490,6 +36495,16 @@ namespace Inkeys::Drawing::Draw3
 						const auto& vp = presentation_.SceneTarget().canvasViews.front().viewport;
 						panX = vp.x;
 						panY = vp.y;
+					}
+					window_.DrainWhiteboardProEvents(proWindowEvents);
+					for (const auto& ev : proWindowEvents)
+					{
+						if (ev.kind == WhiteboardProWindowEvent::Kind::KeyDown)
+							(void)controlsHost->OnWhiteboardProKeyDown(ev.vk, ev.ctrl, ev.shift, ev.alt);
+						else if (ev.kind == WhiteboardProWindowEvent::Kind::DropFiles)
+							(void)controlsHost->OnWhiteboardProDropFilePaths(ev.client, ev.droppedFiles);
+						else if (ev.kind == WhiteboardProWindowEvent::Kind::Wheel)
+							(void)controlsHost->OnWhiteboardProWheel(ev.client, ev.wheelDelta);
 					}
 					controlsHost->PrepareWhiteboardPro(proLayer, client, panX, panY, nowMs);
 				}

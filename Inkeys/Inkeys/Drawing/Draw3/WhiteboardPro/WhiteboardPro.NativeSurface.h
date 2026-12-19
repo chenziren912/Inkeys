@@ -96,6 +96,7 @@ namespace Inkeys::WhiteboardPro
 		void OnCancel();
 		bool OnKeyDown(WPARAM vk, bool ctrl, bool shift, bool alt);
 		bool OnDropFiles(HDROP hDrop);
+		bool OnDropFilePaths(POINT client, const std::vector<std::wstring>& paths);
 
 		[[nodiscard]] bool IsDirty() const noexcept { return dirty_; }
 		void ClearDirty() noexcept { dirty_ = false; }

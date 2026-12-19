@@ -6,6 +6,8 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string>
+#include <vector>
 
 namespace Inkeys::Drawing::Draw3
 {
@@ -42,6 +44,7 @@ namespace Inkeys::Drawing::Draw3
 		bool OnWhiteboardProWheel(POINT client, int delta);
 		bool OnWhiteboardProKeyDown(WPARAM vk, bool ctrl, bool shift, bool alt);
 		bool OnWhiteboardProDropFiles(HDROP hDrop);
+		bool OnWhiteboardProDropFilePaths(POINT client, const std::vector<std::wstring>& paths);
 		bool BeginBatch(Layers::PresentationLayer&, WhiteboardControlsTestProbe* probe = nullptr);
 		void CopyAppearanceForTest(WhiteboardControlsTestProbe&) const;
 		HRESULT Paint(std::size_t index, ID2D1DeviceContext*, std::uint64_t generation);

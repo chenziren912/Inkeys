@@ -22,7 +22,7 @@ namespace
 {
 	constexpr std::uint64_t kMaxVersionBytes = 1024ull * 1024ull;
 	constexpr std::uint64_t kMaxDownloadBytes = 512ull * 1024ull * 1024ull;
-	constexpr int kMaxUpdateRedirects = 3;
+	constexpr int kMaxUpdateRedirects = 5;
 
 	struct UpdateTarget
 	{
@@ -72,8 +72,8 @@ namespace
 			const auto get = [&](auto& client)
 			{
 				client.set_follow_location(false);
-				client.set_connection_timeout(5);
-				client.set_read_timeout(10);
+				client.set_connection_timeout(10);
+				client.set_read_timeout(30);
 				return client.Get(target.path, requestHeaders,
 					[&](const httplib::Response& response)
 					{
@@ -140,29 +140,21 @@ std::string GetEditionInformation(std::string referer)
 		{ "Referer", referer.c_str() }
 	};
 
-	// 每个固定版本源先验 HTTPS；失败后仅尝试同源 host 的 HTTP，再进入备用源。
+	// 通过本 fork 的 GitHub Releases latest 清单检查更新（仅 HTTPS，严格校验 TLS 证书与主机名）。
 	const char* urls[] = {
-		"https://1709404.cdn.123clouddisk.com/1709404/Inkeys/Version/version.json",
-		"https://home.alan-crl.top/Inkeys/Version/version.json"
+		"https://github.com/chenziren912/Inkeys/releases/latest/download/version.json"
 	};
 	for (const char* url : urls)
 	{
 		UpdateTarget target;
-		if (!ParseUpdateTarget(url, target)) continue;
+		if (!ParseUpdateTarget(url, target) || target.scheme != UpdateUrlScheme::Https) continue;
 		std::string body;
 		const auto append = [&](const char* data, size_t length)
 		{
 			body.append(data, length);
 			return true;
 		};
-		bool fetched = FetchUpdate(target, headers, kMaxVersionBytes, append);
-		if (!fetched)
-		{
-			body.clear();
-			target.scheme = UpdateUrlScheme::Http;
-			target.port = target.explicitPort ? target.port : 80;
-			fetched = FetchUpdate(target, headers, kMaxVersionBytes, append);
-		}
+		const bool fetched = FetchUpdate(target, headers, kMaxVersionBytes, append);
 		if (fetched)
 		{
 			if (body.compare(0, 3, "\xEF\xBB\xBF") == 0) body.erase(0, 3);
@@ -177,7 +169,7 @@ bool DownloadEdition(std::string domain, std::string path, std::wstring director
 	const std::string sourceUrl = domain.find("://") == std::string::npos
 		? "https://" + domain + path : domain + path;
 	if (fileName.empty() || fileName.find_first_of(L"\\/") != std::wstring::npos ||
-		!ParseUpdateTarget(sourceUrl, target)) return false;
+		!ParseUpdateTarget(sourceUrl, target) || target.scheme != UpdateUrlScheme::Https) return false;
 	httplib::Headers headers =
 	{
 		{ "Cache-Control", "no-cache" },
@@ -209,20 +201,7 @@ bool DownloadEdition(std::string domain, std::string path, std::wstring director
 			else localWriteFailed = true;
 			return succeeded;
 		};
-	bool fetched = FetchUpdate(target, headers, kMaxDownloadBytes, writeChunk);
-	if (!fetched && !localWriteFailed)
-	{
-		// HTTPS 已写的部分包不能与 HTTP 退路拼接；同一私有句柄回卷并截断。
-		LARGE_INTEGER beginning{};
-		if (SetFilePointerEx(file, beginning, nullptr, FILE_BEGIN) && SetEndOfFile(file))
-		{
-			downloadedSize.store(0);
-			target = source;
-			target.scheme = UpdateUrlScheme::Http;
-			target.port = source.explicitPort ? source.port : 80;
-			fetched = FetchUpdate(target, headers, kMaxDownloadBytes, writeChunk);
-		}
-	}
+	const bool fetched = FetchUpdate(target, headers, kMaxDownloadBytes, writeChunk);
 	const bool flushed = fetched && FlushFileBuffers(file);
 	const bool closed = CloseHandle(file) != 0;
 	if (!flushed || !closed) DeleteFileW(filePath.c_str());
