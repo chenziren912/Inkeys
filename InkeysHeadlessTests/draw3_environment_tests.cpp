@@ -698,10 +698,10 @@ namespace
 		const auto revision = cursor.committedRevision;
 		cursor.tiles.front().bounds = {20, 20, 36, 36};
 		accept = false;
-		if (submit() != SubmitResult::Retry || visited != std::array{false, false, true} ||
+		if (submit() != SubmitResult::Retry || visited != std::array{false, false, true, false} ||
 			cursor.candidateRevision != revision || table.Committed(LayerKind::Cursor).tiles.front().bounds.left != 0) return false;
 		accept = true;
-		if (submit() != SubmitResult::Accepted || !full || visited != std::array{true, true, true} ||
+		if (submit() != SubmitResult::Accepted || !full || visited != std::array{true, true, true, true} ||
 			cursor.committedRevision <= revision || table.Committed(LayerKind::Cursor).tiles.front().bounds.left != 20) return false;
 		cursor.tiles.front().visible = false;
 		accept = false;

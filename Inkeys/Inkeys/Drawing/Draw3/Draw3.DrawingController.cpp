@@ -36260,7 +36260,7 @@ namespace Inkeys::Drawing::Draw3
 				const auto& proCommitted = table.Committed(LayerKind::WhiteboardPro);
 				if (proCommitted.revision != whiteboardProRevision)
 				{
-					if (auto* proSlot = layerSlot(LayerKind::WhiteboardPro))
+					if (auto& proSlot = layerSlot(LayerKind::WhiteboardPro))
 						controlsHost->AcceptWhiteboardPro(*proSlot);
 					whiteboardProRevision = proCommitted.revision;
 				}

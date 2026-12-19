@@ -176,7 +176,11 @@ jobs:
           Write-Host "Running $exe --wb-pro-only --no-window"
           & $exe --wb-pro-only --no-window
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "Running $exe --page-control-only"
+          & $exe --page-control-only
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "- PASS ``$exe --wb-pro-only --no-window``" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          "- PASS ``$exe --page-control-only``" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
 
   build-inkeys:
     name: Build Inkeys (x64 Release)
