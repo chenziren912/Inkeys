@@ -403,6 +403,7 @@ jobs:
           struct __declspec(uuid("a0000000-0000-4000-8000-000000000006")) IInkeysSettingsSink : public IUnknown
           {
               virtual HRESULT STDMETHODCALLTYPE OnChanged(const wchar_t* itemId) = 0;
+              virtual HRESULT STDMETHODCALLTYPE OnButton(const wchar_t* itemId) = 0;
           };
 
           struct __declspec(uuid("a0000000-0000-4000-8000-000000000007")) IInkeysPolicyToken : public IUnknown
