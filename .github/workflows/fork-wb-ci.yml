@@ -9,9 +9,6 @@ on:
 permissions:
   contents: read
 
-env:
-  VCPKG_BINARY_SOURCES: "clear;files,${{ runner.temp }}\\vcpkg-bincache,readwrite"
-
 jobs:
   wb-pro-standalone-tests:
     name: WhiteboardPro Unit Tests (Standalone MSVC)
@@ -62,10 +59,17 @@ jobs:
           $summary = @("## WhiteboardPro Standalone MSVC Tests", "")
           foreach ($s in $suites) {
             Write-Host "=== Compiling $($s.Name) ==="
-            $exe = Join-Path $outDir "$($s.Name).exe"
+            $suiteOut = Join-Path $outDir $s.Name
+            New-Item -ItemType Directory -Path $suiteOut -Force | Out-Null
+            $exe = Join-Path $suiteOut "$($s.Name).exe"
             $linkPart = if ($s.Libs) { " /link $($s.Libs)" } else { "" }
-            $cmdLine = "`"$vcvars`" >nul && cl.exe $commonFlags $($s.Sources) /Fo`"$outDir\\`" /Fe`"$exe`"$linkPart"
-            cmd.exe /d /s /c $cmdLine
+            $bat = Join-Path $suiteOut "build.cmd"
+            @(
+              "@echo off",
+              "call `"$vcvars`" >nul || exit /b 1",
+              "cl.exe $commonFlags $($s.Sources) /Fo`"$suiteOut/`" /Fe`"$exe`"$linkPart || exit /b 1"
+            ) | Set-Content -Path $bat -Encoding ASCII
+            cmd.exe /d /c "`"$bat`""
             if ($LASTEXITCODE -ne 0) { throw "Compilation failed for $($s.Name) (exit $LASTEXITCODE)" }
 
             Write-Host "=== Running $($s.Name) ==="
@@ -118,6 +122,7 @@ jobs:
         shell: pwsh
         timeout-minutes: 45
         run: |
+          $env:VCPKG_BINARY_SOURCES = "clear;files,$env:RUNNER_TEMP\vcpkg-bincache,readwrite"
           $msbuildSearchPath = $env:Path
           Remove-Item Env:PATH -ErrorAction SilentlyContinue
           $env:Path = $msbuildSearchPath
@@ -235,6 +240,7 @@ jobs:
         shell: pwsh
         timeout-minutes: 45
         run: |
+          $env:VCPKG_BINARY_SOURCES = "clear;files,$env:RUNNER_TEMP\vcpkg-bincache,readwrite"
           $msbuildSearchPath = $env:Path
           Remove-Item Env:PATH -ErrorAction SilentlyContinue
           $env:Path = $msbuildSearchPath
