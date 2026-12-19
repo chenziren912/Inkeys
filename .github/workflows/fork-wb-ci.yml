@@ -282,6 +282,202 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Generate CI-only InkeysPluginSDK abi.h compat shim
+        shell: pwsh
+        run: |
+          # upstream/refactoring/draw references Inkeys/additional/InkeysPluginSDK/include/inkeys/plugin/abi.h,
+          # which is a local junction on Alan-CRL's machine and not published in git.
+          # This CI-only shim is never committed to Inkeys/ and only enables compiling x64 Release
+          # with PlugIn.ThirdParty.Enable=false default.
+          $dir = "Inkeys\additional\InkeysPluginSDK\include\inkeys\plugin"
+          New-Item -ItemType Directory -Path $dir -Force | Out-Null
+          $shim = @'
+          #pragma once
+          #ifndef NOMINMAX
+          #define NOMINMAX
+          #endif
+          #include <windows.h>
+          #include <unknwn.h>
+          #include <cstddef>
+          #include <cstdint>
+
+          // CI-ONLY COMPATIBILITY SHIM for missing upstream InkeysPluginSDK/include/inkeys/plugin/abi.h.
+          // Do NOT redistribute or rely on this header for real third-party plugin binary compatibility.
+          #define INKEYS_PLUGIN_ABI_MAJOR 0
+          #define INKEYS_PLUGIN_ABI_MINOR 2
+          #define INKEYS_PLUGIN_ABI_PATCH 0
+
+          #define INKEYS_PLUGIN_EXPORT_GET_ABI_VERSION "InkeysPluginGetAbiVersion"
+          #define INKEYS_PLUGIN_EXPORT_CREATE "InkeysPluginCreate"
+
+          #define INKEYS_BAR_ENVIRONMENT_DESKTOP 1U
+          #define INKEYS_BAR_ENVIRONMENT_WHITEBOARD 2U
+
+          #define INKEYS_LOG_DEBUG 0U
+          #define INKEYS_LOG_INFO 1U
+          #define INKEYS_LOG_WARN 2U
+          #define INKEYS_LOG_ERROR 3U
+
+          #define INKEYS_TIMER_ONCE 0U
+          #define INKEYS_TIMER_REPEAT 1U
+
+          #define INKEYS_STAGE_STARTUP 1U
+          #define INKEYS_STAGE_READY 2U
+
+          #define INKEYS_ARCH_X86 1U
+          #define INKEYS_ARCH_X64 2U
+          #define INKEYS_ARCH_ARM64 3U
+
+          #define INKEYS_SERVICE_LOG L"log"
+          #define INKEYS_SERVICE_PATHS L"paths"
+          #define INKEYS_SERVICE_TASKS L"tasks"
+          #define INKEYS_SERVICE_HOST_INFO L"hostInfo"
+          #define INKEYS_SERVICE_BAR L"bar"
+          #define INKEYS_SERVICE_SETTINGS L"settings"
+          #define INKEYS_SERVICE_POLICY L"policy"
+          #define INKEYS_SERVICE_POLICY_VERSION 1U
+
+          #define INKEYS_FEATURE_ANNOTATION_ENTER L"annotation.enter"
+
+          struct InkeysPluginAbiVersion
+          {
+              std::uint32_t size;
+              std::uint16_t major;
+              std::uint16_t minor;
+              std::uint16_t patch;
+              std::uint16_t reserved;
+          };
+          static_assert(sizeof(InkeysPluginAbiVersion) == 12
+              && offsetof(InkeysPluginAbiVersion, size) == 0
+              && offsetof(InkeysPluginAbiVersion, major) == 4
+              && offsetof(InkeysPluginAbiVersion, minor) == 6
+              && offsetof(InkeysPluginAbiVersion, patch) == 8
+              && offsetof(InkeysPluginAbiVersion, reserved) == 10);
+
+          struct InkeysBarComponentDesc
+          {
+              std::uint32_t size;
+              const wchar_t* localId;
+              const wchar_t* title;
+              const wchar_t* label;
+              const wchar_t* description;
+              const wchar_t* iconPath;
+          };
+
+          struct InkeysBarClick
+          {
+              std::uint32_t size;
+              std::uint32_t environment;
+          };
+
+          struct __declspec(uuid("a0000000-0000-4000-8000-000000000001")) IInkeysString : public IUnknown
+          {
+              virtual const wchar_t* STDMETHODCALLTYPE Data() = 0;
+              virtual std::uint32_t STDMETHODCALLTYPE Length() = 0;
+          };
+
+          struct __declspec(uuid("a0000000-0000-4000-8000-000000000002")) IInkeysCallback : public IUnknown
+          {
+              virtual HRESULT STDMETHODCALLTYPE Invoke() = 0;
+          };
+
+          struct __declspec(uuid("a0000000-0000-4000-8000-000000000003")) IInkeysPlugin : public IUnknown
+          {
+              virtual HRESULT STDMETHODCALLTYPE OnStage(std::uint32_t stage) = 0;
+              virtual HRESULT STDMETHODCALLTYPE OnShutdown(std::uint32_t reason) = 0;
+          };
+
+          struct __declspec(uuid("a0000000-0000-4000-8000-000000000004")) IInkeysBarComponentSink : public IUnknown
+          {
+              virtual HRESULT STDMETHODCALLTYPE OnClick(const InkeysBarClick* click) = 0;
+          };
+
+          struct __declspec(uuid("a0000000-0000-4000-8000-000000000005")) IInkeysBarComponent : public IUnknown
+          {
+              virtual HRESULT STDMETHODCALLTYPE SetEnabled(BOOL enabled) = 0;
+              virtual HRESULT STDMETHODCALLTYPE SetSelected(BOOL selected) = 0;
+              virtual HRESULT STDMETHODCALLTYPE SetLabel(const wchar_t* label) = 0;
+              virtual HRESULT STDMETHODCALLTYPE Remove() = 0;
+          };
+
+          struct __declspec(uuid("a0000000-0000-4000-8000-000000000006")) IInkeysSettingsSink : public IUnknown
+          {
+              virtual HRESULT STDMETHODCALLTYPE OnChanged(const wchar_t* itemId) = 0;
+          };
+
+          struct __declspec(uuid("a0000000-0000-4000-8000-000000000007")) IInkeysPolicyToken : public IUnknown
+          {
+              virtual HRESULT STDMETHODCALLTYPE Revoke() = 0;
+          };
+
+          struct __declspec(uuid("a0000000-0000-4000-8000-000000000008")) IInkeysLog : public IUnknown
+          {
+              virtual HRESULT STDMETHODCALLTYPE Write(std::uint32_t level, const wchar_t* message) = 0;
+          };
+
+          struct __declspec(uuid("a0000000-0000-4000-8000-000000000009")) IInkeysPaths : public IUnknown
+          {
+              virtual HRESULT STDMETHODCALLTYPE GetPluginDirectory(IInkeysString** path) = 0;
+              virtual HRESULT STDMETHODCALLTYPE GetDataDirectory(IInkeysString** path) = 0;
+          };
+
+          struct __declspec(uuid("a0000000-0000-4000-8000-00000000000a")) IInkeysTasks : public IUnknown
+          {
+              virtual HRESULT STDMETHODCALLTYPE Post(IInkeysCallback* callback) = 0;
+              virtual HRESULT STDMETHODCALLTYPE SetTimer(std::uint32_t intervalMs, std::uint32_t flags,
+                  IInkeysCallback* callback, std::uint64_t* timerId) = 0;
+              virtual HRESULT STDMETHODCALLTYPE CancelTimer(std::uint64_t timerId) = 0;
+          };
+
+          struct __declspec(uuid("a0000000-0000-4000-8000-00000000000b")) IInkeysHostInfo : public IUnknown
+          {
+              virtual HRESULT STDMETHODCALLTYPE GetHostVersion(std::uint32_t* major, std::uint32_t* minor, std::uint32_t* patch) = 0;
+              virtual HRESULT STDMETHODCALLTYPE GetHostVersionString(IInkeysString** version) = 0;
+              virtual HRESULT STDMETHODCALLTYPE GetArchitecture(std::uint32_t* architecture) = 0;
+              virtual HRESULT STDMETHODCALLTYPE GetSystemVersion(std::uint32_t* major, std::uint32_t* minor, std::uint32_t* build) = 0;
+              virtual HRESULT STDMETHODCALLTYPE GetLanguage(IInkeysString** languageTag) = 0;
+          };
+
+          struct __declspec(uuid("a0000000-0000-4000-8000-00000000000c")) IInkeysBar : public IUnknown
+          {
+              virtual HRESULT STDMETHODCALLTYPE RegisterComponent(const InkeysBarComponentDesc* desc,
+                  IInkeysBarComponentSink* sink, IInkeysBarComponent** component) = 0;
+          };
+
+          struct __declspec(uuid("a0000000-0000-4000-8000-00000000000d")) IInkeysSettings : public IUnknown
+          {
+              virtual HRESULT STDMETHODCALLTYPE GetBool(const wchar_t* itemId, BOOL* value) = 0;
+              virtual HRESULT STDMETHODCALLTYPE GetInt(const wchar_t* itemId, std::int64_t* value) = 0;
+              virtual HRESULT STDMETHODCALLTYPE GetNumber(const wchar_t* itemId, double* value) = 0;
+              virtual HRESULT STDMETHODCALLTYPE GetString(const wchar_t* itemId, IInkeysString** value) = 0;
+              virtual HRESULT STDMETHODCALLTYPE SetBool(const wchar_t* itemId, BOOL value) = 0;
+              virtual HRESULT STDMETHODCALLTYPE SetInt(const wchar_t* itemId, std::int64_t value) = 0;
+              virtual HRESULT STDMETHODCALLTYPE SetNumber(const wchar_t* itemId, double value) = 0;
+              virtual HRESULT STDMETHODCALLTYPE SetString(const wchar_t* itemId, const wchar_t* value) = 0;
+              virtual HRESULT STDMETHODCALLTYPE SetItemEnabled(const wchar_t* itemId, BOOL enabled) = 0;
+              virtual HRESULT STDMETHODCALLTYPE SetItemDescription(const wchar_t* itemId, const wchar_t* description) = 0;
+              virtual HRESULT STDMETHODCALLTYPE Subscribe(IInkeysSettingsSink* sink) = 0;
+          };
+
+          struct __declspec(uuid("a0000000-0000-4000-8000-00000000000e")) IInkeysPolicy : public IUnknown
+          {
+              virtual HRESULT STDMETHODCALLTYPE Deny(const wchar_t* featureId, const wchar_t* reason,
+                  IInkeysPolicyToken** token) = 0;
+          };
+
+          struct __declspec(uuid("a0000000-0000-4000-8000-00000000000f")) IInkeysHost : public IUnknown
+          {
+              virtual HRESULT STDMETHODCALLTYPE QueryService(const wchar_t* name, std::uint32_t version,
+                  REFIID iid, void** service) = 0;
+              virtual HRESULT STDMETHODCALLTYPE GetPluginId(IInkeysString** id) = 0;
+              virtual HRESULT STDMETHODCALLTYPE GetAbiVersion(InkeysPluginAbiVersion* version) = 0;
+          };
+
+          using InkeysPluginGetAbiVersionFn = void (__cdecl*)(InkeysPluginAbiVersion* version);
+          using InkeysPluginCreateFn = HRESULT (__cdecl*)(IInkeysHost* host, IInkeysPlugin** plugin);
+          '@
+          Set-Content -Path (Join-Path $dir "abi.h") -Value $shim -Encoding utf8
+
       - name: Build Inkeys (x64 Release)
         shell: pwsh
         timeout-minutes: 45
