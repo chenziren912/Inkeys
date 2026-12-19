@@ -79,6 +79,25 @@ jobs:
           }
           $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
 
+      - name: Compile-check D2D UI files (Patterns, Renderer, OverlayHost) with MSVC /W3 C++20
+        shell: pwsh
+        run: |
+          $vswhere = "${Env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1
+          $vcvars = Join-Path $vsPath "VC\Auxiliary\Build\vcvars64.bat"
+          $outDir = Join-Path $env:RUNNER_TEMP "wb_pro_d2d_obj"
+          New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+          $srcDir = "Inkeys\Inkeys\Drawing\Draw3\WhiteboardPro"
+          $bat = Join-Path $outDir "build.cmd"
+          @(
+            "@echo off",
+            "call `"$vcvars`" >nul || exit /b 1",
+            "cl.exe /nologo /c /std:c++20 /EHsc /utf-8 /W3 /O2 /MT /DNDEBUG /DUNICODE /D_UNICODE /DNOMINMAX /DWIN32_LEAN_AND_MEAN /I`"$srcDir`" `"$srcDir\WhiteboardPro.Patterns.cpp`" `"$srcDir\WhiteboardPro.Renderer.cpp`" `"$srcDir\WhiteboardPro.OverlayHost.cpp`" /Fo`"$outDir/`" || exit /b 1"
+          ) | Set-Content -Path $bat -Encoding ASCII
+          cmd.exe /d /c "`"$bat`""
+          if ($LASTEXITCODE -ne 0) { throw "D2D UI compilation failed (exit $LASTEXITCODE)" }
+          "- PASS ``WhiteboardPro.{Patterns,Renderer,OverlayHost}.cpp`` MSVC /W3 compile check" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+
   headless-tests:
     name: InkeysHeadlessTests (x64 Release)
     runs-on: windows-2025
@@ -148,11 +167,16 @@ jobs:
       - name: Run wb_pro_* tests via InkeysHeadlessTests
         shell: pwsh
         run: |
-          $exe = "Build\x64\Release\InkeysHeadlessTests.exe"
-          if (!(Test-Path $exe)) { throw "InkeysHeadlessTests.exe not found at $exe" }
+          $candidates = @(
+            "InkeysHeadlessTests\Build\x64\Release\InkeysHeadlessTests.exe",
+            "Build\x64\Release\InkeysHeadlessTests.exe"
+          )
+          $exe = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $exe) { throw "InkeysHeadlessTests.exe not found in: $($candidates -join ', ')" }
+          Write-Host "Running $exe --wb-pro-only --no-window"
           & $exe --wb-pro-only --no-window
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "- PASS ``InkeysHeadlessTests.exe --wb-pro-only --no-window``" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          "- PASS ``$exe --wb-pro-only --no-window``" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
 
   build-inkeys:
     name: Build Inkeys (x64 Release)
